@@ -1,0 +1,83 @@
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-4">
+      <div>
+        <h2 class="h5 mb-1">Progres Input Data Per Satuan</h2>
+        <p class="text-muted small mb-0">Monitoring jumlah data personil yang sudah masuk per satuan untuk melihat satuan yang sudah mulai aktif input dan yang masih tertinggal.</p>
+      </div>
+      <span class="badge text-bg-light">Total satuan termonitor: {{ satuan_progress.summary.total_satuan }}</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-xl-3">
+        <div class="progress-summary-card">
+          <div class="dashboard-stat-label">Total Satuan</div>
+          <div class="progress-summary-value">{{ satuan_progress.summary.total_satuan }}</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="progress-summary-card">
+          <div class="dashboard-stat-label">Sudah Mulai Input</div>
+          <div class="progress-summary-value text-success">{{ satuan_progress.summary.satuan_sudah_mulai }}</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="progress-summary-card">
+          <div class="dashboard-stat-label">Belum Mulai</div>
+          <div class="progress-summary-value text-secondary">{{ satuan_progress.summary.satuan_belum_mulai }}</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="progress-summary-card">
+          <div class="dashboard-stat-label">Total Personil Terinput</div>
+          <div class="progress-summary-value">{{ satuan_progress.summary.total_personil }}</div>
+        </div>
+      </div>
+    </div>
+
+    {% if satuan_progress.rows %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Satuan</th>
+              <th>Jumlah Personil</th>
+              <th>Status Progres</th>
+              <th>Visual Ringkas</th>
+              <th>Admin Penanggung Jawab</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in satuan_progress.rows %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ row.nama_satuan }}</div>
+                  {% if row.is_legacy %}
+                    <div class="small text-muted">Data legacy di luar master satuan aktif</div>
+                  {% endif %}
+                </td>
+                <td>{{ row.personil_count }}</td>
+                <td><span class="badge text-bg-{{ row.status_variant }}">{{ row.status_label }}</span></td>
+                <td class="progress-table-cell">
+                  <div class="small text-muted mb-1">{{ row.relative_percentage }}% dari satuan dengan input tertinggi</div>
+                  <div class="progress" role="progressbar" aria-label="{{ row.nama_satuan }}" aria-valuenow="{{ row.relative_percentage }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar progress-bar-striped {% if row.personil_count == 0 %}bg-secondary{% endif %}" style="width: {{ row.relative_percentage }}%"></div>
+                  </div>
+                </td>
+                <td>
+                  {% if row.has_admin_penanggung_jawab %}
+                    {{ row.admin_penanggung_jawab }}
+                  {% else %}
+                    <span class="text-muted">-</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada satuan yang dapat dimonitor pada scope dashboard ini.</p>
+    {% endif %}
+  </div>
+</div>

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Kandidat Penempatan</h1>
+    <p class="text-muted mb-0">Struktur awal untuk melihat kandidat dasar terhadap jabatan kosong yang dipilih.</p>
+  </div>
+  <a href="{{ url_for('pimpinan_jabatan_kosong') }}" class="btn btn-outline-secondary">Kembali ke Jabatan Kosong</a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-lg-8">
+        <label class="form-label" for="formasi_id">Pilih Formasi Kosong</label>
+        <select class="form-select" id="formasi_id" name="formasi_id">
+          <option value="">Pilih formasi kosong</option>
+          {% for item in vacancy_rows %}
+            <option value="{{ item.id }}" {% if selected_formasi and selected_formasi.id == item.id %}selected{% endif %}>
+              {{ item.satuan.nama_satuan if item.satuan else '-' }} - {{ item.nama_jabatan }}{% if item.korps_target_values %} - {{ item.korps_target_display }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="hanya_tersedia">Status Kandidat</label>
+        <select class="form-select" id="hanya_tersedia" name="hanya_tersedia">
+          <option value="1" {% if only_available %}selected{% endif %}>Hanya Tersedia</option>
+          <option value="0" {% if not only_available %}selected{% endif %}>Semua Kandidat</option>
+        </select>
+      </div>
+      <div class="col-lg-2 d-grid">
+        <button type="submit" class="btn btn-primary">Lihat Kandidat</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if selected_formasi %}
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body">
+    <h2 class="h5 mb-3">Target Formasi</h2>
+    <div class="row g-3">
+      <div class="col-md-4"><strong>Satuan:</strong> {{ selected_formasi.satuan.nama_satuan if selected_formasi.satuan else '-' }}</div>
+      <div class="col-md-4"><strong>Formasi:</strong> {{ selected_formasi.nama_jabatan }}</div>
+      <div class="col-md-4"><strong>Jenis:</strong> {{ selected_formasi.jenis_formasi_label }}</div>
+      <div class="col-md-4"><strong>Strata:</strong> {{ selected_formasi.strata_jabatan or '-' }}</div>
+      <div class="col-md-4"><strong>Korps Target:</strong> {{ selected_formasi.korps_target_display }}</div>
+      <div class="col-md-4"><strong>Target:</strong> {{ selected_formasi.target_label }}</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom">
+    <div class="small text-muted">Total kandidat</div>
+    <div class="h5 mb-0">{{ candidate_rows|length }} personel</div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Nama</th>
+          <th>Pangkat</th>
+          <th>Korps</th>
+          <th>Jabatan</th>
+          <th>Satuan</th>
+          <th>Lama Penempatan</th>
+          <th>Status Kehadiran</th>
+          <th>Status Penugasan</th>
+          <th>Ketersediaan</th>
+          <th class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in candidate_rows %}
+        <tr>
+          <td class="fw-semibold">{{ item.personil.nama }}</td>
+          <td>{{ item.personil.pangkat_aktif }}</td>
+          <td>{{ item.personil.korps or '-' }}</td>
+          <td>{{ item.personil.jabatan_aktif }}</td>
+          <td>{{ item.personil.satuan or '-' }}</td>
+          <td>{% if item.lama_penempatan_tahun is not none %}{{ item.lama_penempatan_tahun }} tahun{% else %}-{% endif %}</td>
+          <td>{{ item.status_kehadiran }}</td>
+          <td>{{ item.status_penugasan }}</td>
+          <td>
+            <span class="badge {% if item.tersedia %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+              {% if item.tersedia %}Tersedia{% else %}Perlu Pertimbangan{% endif %}
+            </span>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('detail_personil', personil_id=item.personil.id) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center py-4 text-muted">
+            {% if selected_formasi %}
+              Belum ada kandidat yang cocok untuk formasi terpilih.
+            {% else %}
+              Pilih formasi kosong terlebih dahulu untuk melihat kandidat.
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

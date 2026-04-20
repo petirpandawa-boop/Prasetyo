@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Backup Data</h1>
+    <p class="text-muted mb-0">Backup manual untuk download lokal operator dan pengaturan backup otomatis ke folder server.</p>
+  </div>
+  <a href="{{ dashboard_url }}" class="btn btn-outline-secondary">Kembali ke Dashboard</a>
+</div>
+
+{% if manual_backup_notice and manual_backup_notice.show %}
+  <div class="alert alert-warning shadow-sm">
+    <strong>{{ manual_backup_notice.message }}</strong>
+    {% if manual_backup_notice.days is not none %}
+      <span>({{ manual_backup_notice.days }} hari).</span>
+    {% endif %}
+    <div class="small">{{ manual_backup_notice.detail }}</div>
+  </div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-2">Backup Manual</h2>
+        <p class="text-muted small">Klik tombol di bawah untuk membuat file ZIP backup dan mengunduhnya ke komputer operator.</p>
+        <form method="post" action="{{ url_for('backup_data_manual') }}">
+          <button type="submit" class="btn btn-primary">Backup Sekarang</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-2">Backup Otomatis Server</h2>
+        <p class="text-muted small mb-3">Jadwal: hari kerja pertama di minggu pertama setiap bulan, pukul 13.00. File disimpan di folder server yang valid dan bisa ditulis.</p>
+        <form method="post" action="{{ url_for('backup_data_settings_update') }}" class="row g-3">
+          <div class="col-12">
+            <label for="server_backup_path" class="form-label">Folder Backup Server Aktif</label>
+            <input type="text" class="form-control" id="server_backup_path" name="server_backup_path" value="{{ setting.server_backup_path or '' }}" placeholder="Contoh: D:\Backup\DatabasePersonil">
+            <div class="form-text">{{ server_path_status.message }}</div>
+          </div>
+          <div class="col-md-6">
+            <label for="automatic_enabled" class="form-label">Status Backup Otomatis</label>
+            <select class="form-select" id="automatic_enabled" name="automatic_enabled">
+              <option value="0" {% if not setting.automatic_enabled %}selected{% endif %}>Nonaktif</option>
+              <option value="1" {% if setting.automatic_enabled %}selected{% endif %}>Aktif</option>
+            </select>
+          </div>
+          <div class="col-md-6 d-flex align-items-end">
+            <button type="submit" class="btn btn-outline-primary w-100">Simpan Pengaturan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <h2 class="h5 mb-3">Filter Riwayat Backup</h2>
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-2">
+        <label for="jenis" class="form-label">Jenis</label>
+        <select class="form-select" id="jenis" name="jenis">
+          <option value="">Semua</option>
+          {% for value, label in jenis_choices %}
+            <option value="{{ value }}" {% if filter_data.get('jenis') == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="status" class="form-label">Status</label>
+        <select class="form-select" id="status" name="status">
+          <option value="">Semua</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if filter_data.get('status') == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="tanggal_mulai" class="form-label">Dari Tanggal</label>
+        <input type="date" class="form-control" id="tanggal_mulai" name="tanggal_mulai" value="{{ filter_data.get('tanggal_mulai', '') }}">
+      </div>
+      <div class="col-md-3">
+        <label for="tanggal_selesai" class="form-label">Sampai Tanggal</label>
+        <input type="date" class="form-control" id="tanggal_selesai" name="tanggal_selesai" value="{{ filter_data.get('tanggal_selesai', '') }}">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary w-100">Filter</button>
+        <a href="{{ url_for('backup_data_index') }}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Riwayat Backup</h2>
+        <p class="text-muted small mb-0">Menampilkan maksimal 500 log terbaru sesuai filter.</p>
+      </div>
+      <span class="badge text-bg-light">{{ records|length }} data</span>
+    </div>
+    {% if records %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Waktu</th>
+              <th>Jenis</th>
+              <th>Status</th>
+              <th>File / Lokasi</th>
+              <th>Akun</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in records %}
+              <tr>
+                <td>{{ format_display_value(item.created_at) }}</td>
+                <td>{{ item.jenis|title }}</td>
+                <td>
+                  <span class="badge text-bg-{{ 'success' if item.status == 'berhasil' else 'danger' }}">
+                    {{ item.status|title }}
+                  </span>
+                </td>
+                <td class="small">
+                  <div class="fw-semibold">{{ item.filename or '-' }}</div>
+                  <div class="text-muted text-break">{{ item.lokasi or '-' }}</div>
+                </td>
+                <td>{{ item.user.username if item.user else '-' }}</td>
+                <td class="small text-break">
+                  {{ item.error_message or item.keterangan or '-' }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada riwayat backup sesuai filter.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

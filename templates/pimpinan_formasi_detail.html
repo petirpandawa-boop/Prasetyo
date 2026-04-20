@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Detail Formasi Jabatan</h1>
+    <p class="text-muted mb-0">Informasi read-only formasi jabatan untuk analisa pimpinan.</p>
+  </div>
+  <a href="{{ url_for('pimpinan_jabatan_kosong') }}" class="btn btn-outline-secondary">Kembali ke Jabatan Kosong</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Informasi Formasi</h2>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Satuan</dt>
+          <dd class="col-sm-8">{{ formasi_item.satuan.nama_satuan if formasi_item.satuan else '-' }}</dd>
+          <dt class="col-sm-4">Jenis Formasi</dt>
+          <dd class="col-sm-8">{{ formasi_item.jenis_formasi_label }}</dd>
+          <dt class="col-sm-4">Formasi Jabatan</dt>
+          <dd class="col-sm-8">{{ formasi_item.nama_jabatan or '-' }}</dd>
+          <dt class="col-sm-4">Strata</dt>
+          <dd class="col-sm-8">{{ formasi_item.strata_jabatan or '-' }}</dd>
+          <dt class="col-sm-4">Korps Target</dt>
+          <dd class="col-sm-8">{{ formasi_item.korps_target_display }}</dd>
+          <dt class="col-sm-4">Target</dt>
+          <dd class="col-sm-8">{{ formasi_item.target_label }}</dd>
+          <dt class="col-sm-4">Kelas Jabatan</dt>
+          <dd class="col-sm-8">{{ formasi_item.kelas_jabatan if formasi_item.kelas_jabatan is not none else '-' }}</dd>
+          <dt class="col-sm-4">Target Syardik</dt>
+          <dd class="col-sm-8">{{ formasi_item.target_syardik or '-' }}</dd>
+          <dt class="col-sm-4">Urutan</dt>
+          <dd class="col-sm-8">{{ formasi_item.urutan if formasi_item.urutan is not none else '-' }}</dd>
+          <dt class="col-sm-4">Keterangan</dt>
+          <dd class="col-sm-8">{{ formasi_item.keterangan or '-' }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Keterisian</h2>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Status</dt>
+          <dd class="col-sm-8">
+            <span class="badge {% if formasi_item.is_terisi %}text-bg-success{% else %}text-bg-danger{% endif %}">
+              {{ formasi_item.status_formasi }}
+            </span>
+          </dd>
+          <dt class="col-sm-4">Pengisi</dt>
+          <dd class="col-sm-8">{{ formasi_item.personil_pengisi.nama if formasi_item.personil_pengisi else '-' }}</dd>
+          <dt class="col-sm-4">Pangkat / Gol</dt>
+          <dd class="col-sm-8">{{ formasi_item.personil_pengisi.pangkat_aktif if formasi_item.personil_pengisi else '-' }}</dd>
+          <dt class="col-sm-4">Jabatan Aktif</dt>
+          <dd class="col-sm-8">{{ formasi_item.personil_pengisi.jabatan_aktif if formasi_item.personil_pengisi else '-' }}</dd>
+          <dt class="col-sm-4">Aktif</dt>
+          <dd class="col-sm-8">{{ 'Aktif' if formasi_item.is_active else 'Tidak Aktif' }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

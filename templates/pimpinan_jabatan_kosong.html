@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Jabatan Kosong</h1>
+    <p class="text-muted mb-0">Filter formasi kosong untuk kebutuhan sidang penempatan jabatan.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('pimpinan_jabatan_kosong_export', export_format='csv', satuan=filter_data.satuan or None, jenis_formasi=filter_data.jenis_formasi or None, strata_jabatan=filter_data.strata_jabatan or None, korps_target=filter_data.korps_target or None, pangkat_target=filter_data.pangkat_target or None, golongan_target=filter_data.golongan_target or None, kelas_jabatan=filter_data.kelas_jabatan or None, status='kosong' if filter_data.is_kosong else 'terisi') }}" class="btn btn-outline-success">Export CSV</a>
+    <a href="{{ url_for('pimpinan_jabatan_kosong_export', export_format='xlsx', satuan=filter_data.satuan or None, jenis_formasi=filter_data.jenis_formasi or None, strata_jabatan=filter_data.strata_jabatan or None, korps_target=filter_data.korps_target or None, pangkat_target=filter_data.pangkat_target or None, golongan_target=filter_data.golongan_target or None, kelas_jabatan=filter_data.kelas_jabatan or None, status='kosong' if filter_data.is_kosong else 'terisi') }}" class="btn btn-outline-success">Export Excel</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label" for="satuan">Satuan</label>
+        <select class="form-select" id="satuan" name="satuan">
+          <option value="">Semua Satuan</option>
+          {% for value, label in satuan_options %}
+            <option value="{{ value }}" {% if filter_data.satuan == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="jenis_formasi">Jenis Formasi</label>
+        <select class="form-select" id="jenis_formasi" name="jenis_formasi">
+          <option value="">Semua Jenis</option>
+          {% for value, label in jenis_formasi_choices %}
+            <option value="{{ value }}" {% if filter_data.jenis_formasi == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="strata_jabatan">Strata</label>
+        <select class="form-select" id="strata_jabatan" name="strata_jabatan">
+          <option value="">Semua Strata</option>
+          {% for value, label in strata_choices %}
+            <option value="{{ value }}" {% if filter_data.strata_jabatan == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="korps_target">Korps</label>
+        <select class="form-select" id="korps_target" name="korps_target">
+          <option value="">Semua Korps</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="pangkat_target">Pangkat Target</label>
+        <select class="form-select" id="pangkat_target" name="pangkat_target">
+          <option value="">Semua Pangkat</option>
+          {% for value, label in pangkat_choices %}
+            <option value="{{ value }}" {% if filter_data.pangkat_target == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="golongan_target">Golongan Target</label>
+        <select class="form-select" id="golongan_target" name="golongan_target">
+          <option value="">Semua Golongan</option>
+          {% for value, label in golongan_choices %}
+            <option value="{{ value }}" {% if filter_data.golongan_target == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="kelas_jabatan">Kelas Jabatan</label>
+        <input type="number" min="1" class="form-control" id="kelas_jabatan" name="kelas_jabatan" value="{{ filter_data.kelas_jabatan }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="status">Status</label>
+        <select class="form-select" id="status" name="status">
+          <option value="kosong" {% if filter_data.is_kosong %}selected{% endif %}>Kosong</option>
+          <option value="terisi" {% if not filter_data.is_kosong %}selected{% endif %}>Terisi</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-grid">
+        <label class="form-label">&nbsp;</label>
+        <button type="submit" class="btn btn-primary">Terapkan</button>
+      </div>
+      <div class="col-md-2 d-grid">
+        <label class="form-label">&nbsp;</label>
+        <a href="{{ url_for('pimpinan_jabatan_kosong') }}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom">
+    <div class="small text-muted">Total hasil filter</div>
+    <div class="h5 mb-0">{{ rows|length }} formasi</div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Satuan</th>
+          <th>Formasi Jabatan</th>
+          <th>Jenis Formasi</th>
+          <th>Strata</th>
+          <th>Korps Target</th>
+          <th>Pangkat / Golongan Target</th>
+          <th>KJ</th>
+          <th>Status</th>
+          <th class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in rows %}
+        <tr>
+          <td>{{ item.satuan.nama_satuan if item.satuan else "-" }}</td>
+          <td class="fw-semibold">{{ item.nama_jabatan or "-" }}</td>
+          <td>{{ item.jenis_formasi_label }}</td>
+          <td>{{ item.strata_jabatan or "-" }}</td>
+          <td>{{ item.korps_target_display }}</td>
+          <td>{{ item.target_label }}</td>
+          <td>{{ item.kelas_jabatan if item.kelas_jabatan is not none else "-" }}</td>
+          <td><span class="badge {% if item.is_terisi %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ item.status_formasi }}</span></td>
+          <td class="text-end">
+            <a href="{{ url_for('pimpinan_formasi_detail', formasi_id=item.id) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" class="text-center py-4 text-muted">Belum ada data formasi untuk filter saat ini.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const korpsTargetSelect = document.getElementById("korps_target");
+    const strataSelect = document.getElementById("strata_jabatan");
+    const jenisFormasiSelect = document.getElementById("jenis_formasi");
+    const korpsChoicesByStrata = {{ korps_choices_by_strata|tojson }};
+    const selectedKorps = {{ filter_data.korps_target|tojson }};
+
+    function syncKorpsOptions() {
+      const strata = strataSelect ? strataSelect.value || "" : "";
+      const jenisFormasi = jenisFormasiSelect ? jenisFormasiSelect.value || "" : "";
+      const choices = jenisFormasi === "PNS" ? [] : (korpsChoicesByStrata[strata] || []);
+      korpsTargetSelect.innerHTML = '<option value="">Semua Korps</option>';
+      choices.forEach(function (choice) {
+        const option = document.createElement("option");
+        const optionValue = Array.isArray(choice) ? choice[0] : (choice.value || choice);
+        const optionLabel = Array.isArray(choice) ? (choice[1] || choice[0]) : (choice.label || optionValue);
+        option.value = optionValue;
+        option.textContent = optionLabel;
+        if (optionValue === selectedKorps) {
+          option.selected = true;
+        }
+        korpsTargetSelect.appendChild(option);
+      });
+      if (window.refreshSearchableSelect) {
+        window.refreshSearchableSelect(korpsTargetSelect);
+      }
+    }
+
+    if (strataSelect) {
+      strataSelect.addEventListener("change", syncKorpsOptions);
+    }
+    if (jenisFormasiSelect) {
+      jenisFormasiSelect.addEventListener("change", syncKorpsOptions);
+    }
+    syncKorpsOptions();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+.venv
+.env
+__pycache__
+*.pyc
+instance
+.git
+.gitignore
+certbot/conf
+certbot/www
+logs
+backups
+private_uploads
+*.db

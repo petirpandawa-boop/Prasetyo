@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block content %}
+{% set view_form = form_data if form_data is defined else {
+  'nama': record.nama,
+  'pangkat_nrp': record.pangkat_nrp,
+  'jabatan_kesatuan': record.jabatan_kesatuan,
+  'pengikut': record.pengikut,
+  'pergi_dari': record.pergi_dari,
+  'tempat_tujuan': record.tempat_tujuan,
+  'keperluan': record.keperluan,
+  'kendaraan': record.kendaraan,
+  'berangkat_tanggal': record.berangkat_tanggal.strftime('%Y-%m-%d') if record.berangkat_tanggal else '',
+  'kembali_tanggal': record.kembali_tanggal.strftime('%Y-%m-%d') if record.kembali_tanggal else '',
+  'catatan': record.catatan,
+  'jabatan_penandatangan': record.jabatan_penandatangan,
+  'nama_penandatangan': record.nama_penandatangan,
+  'nomor_surat': record.nomor_surat,
+  'status': record.status,
+  'alasan_penolakan': record.alasan_penolakan
+} %}
+
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-muted mb-0">Status saat ini: <span class="badge text-bg-{{ sij_status_badge_class(record.status) }}">{{ record.status }}</span></p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if generated_document_url %}
+      <a href="{{ generated_document_url }}" class="btn btn-outline-dark">Generate / Unduh Word SIJ</a>
+    {% endif %}
+    {% if final_document_url %}
+      <a href="{{ final_document_url }}" class="btn btn-success">Unduh SIJ Final</a>
+    {% endif %}
+    {% if lampiran_url %}
+      <a href="{{ lampiran_url }}" class="btn btn-outline-secondary" target="_blank" rel="noopener">Lihat Lampiran</a>
+    {% endif %}
+    {% if is_admin_view and is_super_admin %}
+      <form method="post" action="{{ url_for('sij_delete', pengajuan_id=record.id) }}" onsubmit="return confirm('Hapus permanen pengajuan SIJ ini? Tindakan ini tidak bisa dibatalkan.');">
+        <button type="submit" class="btn btn-outline-danger">Hapus SIJ</button>
+      </form>
+    {% endif %}
+    <a href="{{ url_for('sij_admin_index') if is_admin_view else url_for('sij_my_index') }}" class="btn btn-outline-primary">Kembali ke Daftar</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Detail Pengajuan</h2>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Nama</dt>
+          <dd class="col-sm-8">{{ record.nama }}</dd>
+          <dt class="col-sm-4">Pangkat / NRP</dt>
+          <dd class="col-sm-8">{{ record.pangkat_nrp }}</dd>
+          <dt class="col-sm-4">Jabatan / Kesatuan</dt>
+          <dd class="col-sm-8">{{ record.jabatan_kesatuan }}</dd>
+          <dt class="col-sm-4">Pengikut</dt>
+          <dd class="col-sm-8">{{ record.pengikut or '-' }}</dd>
+          <dt class="col-sm-4">Pergi Dari</dt>
+          <dd class="col-sm-8">{{ record.pergi_dari }}</dd>
+          <dt class="col-sm-4">Tempat Tujuan</dt>
+          <dd class="col-sm-8">{{ record.tempat_tujuan }}</dd>
+          <dt class="col-sm-4">Keperluan</dt>
+          <dd class="col-sm-8">{{ record.keperluan }}</dd>
+          <dt class="col-sm-4">Kendaraan</dt>
+          <dd class="col-sm-8">{{ record.kendaraan or '-' }}</dd>
+          <dt class="col-sm-4">Berangkat</dt>
+          <dd class="col-sm-8">{{ format_display_value(record.berangkat_tanggal) }}</dd>
+          <dt class="col-sm-4">Kembali</dt>
+          <dd class="col-sm-8">{{ format_display_value(record.kembali_tanggal) }}</dd>
+          <dt class="col-sm-4">Catatan</dt>
+          <dd class="col-sm-8">{{ record.catatan or '-' }}</dd>
+          <dt class="col-sm-4">Pejabat Penandatangan</dt>
+          <dd class="col-sm-8">{{ record.jabatan_penandatangan }}</dd>
+          <dt class="col-sm-4">Nama Penandatangan</dt>
+          <dd class="col-sm-8">{{ record.nama_penandatangan }}</dd>
+          <dt class="col-sm-4">Pangkat Penandatangan</dt>
+          <dd class="col-sm-8">{{ record.pangkat_penandatangan }}</dd>
+          <dt class="col-sm-4">Nomor Surat</dt>
+          <dd class="col-sm-8">{{ format_sij_document_number(record) }}</dd>
+          <dt class="col-sm-4">Alasan Penolakan</dt>
+          <dd class="col-sm-8">{{ record.alasan_penolakan or '-' }}</dd>
+          <dt class="col-sm-4">SIJ Final</dt>
+          <dd class="col-sm-8">
+            {% if final_document_url %}
+              <a href="{{ final_document_url }}">Unduh SIJ Final</a>
+            {% else %}
+              -
+            {% endif %}
+          </dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        {% if is_admin_view %}
+          <h2 class="h5 mb-3">Proses Admin</h2>
+          {% if can_admin_review_sij %}
+            <form method="post" action="{{ url_for('sij_admin_review', pengajuan_id=record.id) }}" enctype="multipart/form-data" novalidate>
+              <div class="row g-3">
+                <div class="col-12">
+                  <label for="nama" class="form-label">Nama</label>
+                  <input type="text" class="form-control" id="nama" name="nama" value="{{ view_form.get('nama', '') }}" required>
+                </div>
+                <div class="col-12">
+                  <label for="pangkat_nrp" class="form-label">Pangkat / NRP</label>
+                  <input type="text" class="form-control" id="pangkat_nrp" name="pangkat_nrp" value="{{ view_form.get('pangkat_nrp', '') }}" required>
+                </div>
+                <div class="col-12">
+                  <label for="jabatan_kesatuan" class="form-label">Jabatan / Kesatuan</label>
+                  <input type="text" class="form-control" id="jabatan_kesatuan" name="jabatan_kesatuan" value="{{ view_form.get('jabatan_kesatuan', '') }}" required>
+                </div>
+                <div class="col-12">
+                  <label for="pengikut" class="form-label">Pengikut</label>
+                  <input type="text" class="form-control" id="pengikut" name="pengikut" value="{{ view_form.get('pengikut', '') }}">
+                </div>
+                <div class="col-md-6">
+                  <label for="pergi_dari" class="form-label">Pergi Dari</label>
+                  <input type="text" class="form-control" id="pergi_dari" name="pergi_dari" value="{{ view_form.get('pergi_dari', '') }}" required>
+                </div>
+                <div class="col-md-6">
+                  <label for="tempat_tujuan" class="form-label">Tempat Tujuan</label>
+                  <input type="text" class="form-control" id="tempat_tujuan" name="tempat_tujuan" value="{{ view_form.get('tempat_tujuan', '') }}" required>
+                </div>
+                <div class="col-12">
+                  <label for="keperluan" class="form-label">Keperluan</label>
+                  <textarea class="form-control" id="keperluan" name="keperluan" rows="3" required>{{ view_form.get('keperluan', '') }}</textarea>
+                </div>
+                <div class="col-md-6">
+                  <label for="kendaraan" class="form-label">Kendaraan</label>
+                  <input type="text" class="form-control" id="kendaraan" name="kendaraan" value="{{ view_form.get('kendaraan', '') }}">
+                </div>
+                <div class="col-md-6">
+                  <label for="status" class="form-label">Status</label>
+                  <select class="form-select" id="status" name="status" required>
+                    {% for status in sij_status_choices %}
+                      <option value="{{ status }}" {% if view_form.get('status') == status %}selected{% endif %} {% if status in ['Disetujui', 'Ditolak', 'Menunggu Upload SIJ Final', 'Selesai'] and not can_admin_approve_sij %}disabled{% endif %}>{{ status }}</option>
+                    {% endfor %}
+                  </select>
+                  {% if not can_admin_approve_sij %}
+                    <div class="form-text">Akun ini dapat memproses SIJ, tetapi belum memiliki hak approval untuk status `Disetujui`, `Ditolak`, `Menunggu Upload SIJ Final`, atau `Selesai`.</div>
+                  {% endif %}
+                </div>
+                <div class="col-md-6">
+                  <label for="berangkat_tanggal" class="form-label">Berangkat Tanggal</label>
+                  <input type="date" class="form-control" id="berangkat_tanggal" name="berangkat_tanggal" value="{{ view_form.get('berangkat_tanggal', '') }}" required>
+                </div>
+                <div class="col-md-6">
+                  <label for="kembali_tanggal" class="form-label">Kembali Tanggal</label>
+                  <input type="date" class="form-control" id="kembali_tanggal" name="kembali_tanggal" value="{{ view_form.get('kembali_tanggal', '') }}" required>
+                </div>
+                <div class="col-12">
+                  <label for="catatan" class="form-label">Catatan</label>
+                  <textarea class="form-control" id="catatan" name="catatan" rows="2">{{ view_form.get('catatan', '') }}</textarea>
+                </div>
+                <div class="col-12">
+                  <label for="alasan_penolakan" class="form-label">Alasan Penolakan</label>
+                  <textarea class="form-control" id="alasan_penolakan" name="alasan_penolakan" rows="3" placeholder="Wajib diisi jika status pengajuan ditolak.">{{ view_form.get('alasan_penolakan', '') }}</textarea>
+                </div>
+                <div class="col-md-6">
+                  <label for="jabatan_penandatangan" class="form-label">Jabatan Penandatangan</label>
+                  <select class="form-select" id="jabatan_penandatangan" name="jabatan_penandatangan" required>
+                    {% for choice in signatory_choices %}
+                      <option value="{{ choice }}" {% if view_form.get('jabatan_penandatangan') == choice %}selected{% endif %}>{{ choice }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label for="nama_penandatangan" class="form-label">Nama Penandatangan</label>
+                  <input type="text" class="form-control" id="nama_penandatangan" name="nama_penandatangan" value="{{ view_form.get('nama_penandatangan', '') }}" required>
+                </div>
+                <div class="col-12">
+                  <label for="nomor_surat" class="form-label">Nomor Surat Manual</label>
+                  <input type="text" class="form-control" id="nomor_surat" name="nomor_surat" value="{{ view_form.get('nomor_surat', '') }}">
+                  <div class="form-text">Format akhir dokumen: `SIJ/nomor_manual/bulan_romawi/tahun` mengikuti saat dokumen digenerate.</div>
+                </div>
+                <div class="col-12">
+                  <label for="buku_permohonan" class="form-label">Upload Ulang Buku Permohonan</label>
+                  <input type="file" class="form-control" id="buku_permohonan" name="buku_permohonan" accept=".pdf,.jpg,.jpeg,.png,.webp">
+                </div>
+                <div class="col-12">
+                  <label for="sij_final_file" class="form-label">Upload SIJ Final Bertandatangan</label>
+                  <input type="file" class="form-control" id="sij_final_file" name="sij_final_file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp">
+                  <div class="form-text">Unggah file final setelah dokumen Word dicetak dan ditandatangani di luar sistem. Saat file final diunggah, user bisa mengunduh hasil akhirnya dari aplikasi.</div>
+                </div>
+              </div>
+              <div class="mt-4 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary">{% if can_admin_approve_sij %}Simpan Proses / Approval{% else %}Simpan Proses Admin{% endif %}</button>
+                {% if generated_document_url %}
+                  <a href="{{ generated_document_url }}" class="btn btn-outline-dark">Generate Word</a>
+                {% endif %}
+              </div>
+            </form>
+          {% else %}
+            <div class="alert alert-secondary mb-0">
+              Akun ini hanya memiliki akses lihat SIJ. Permission proses atau approval belum diberikan oleh Super Admin.
+            </div>
+          {% endif %}
+        {% else %}
+          <h2 class="h5 mb-3">Status Pengajuan</h2>
+          <p class="text-muted mb-3">Pengajuan Anda sedang berada pada status berikut.</p>
+          <span class="badge text-bg-{{ sij_status_badge_class(record.status) }} fs-6">{{ record.status }}</span>
+          {% if record.status == 'Ditolak' and record.alasan_penolakan %}
+            <div class="alert alert-danger mt-3 mb-0">
+              <div class="fw-semibold">Pengajuan ditolak</div>
+              <div>{{ record.alasan_penolakan }}</div>
+            </div>
+          {% elif record.status == 'Selesai' and final_document_url %}
+            <div class="alert alert-success mt-3 mb-0">
+              <div class="fw-semibold">SIJ final sudah tersedia</div>
+              <div>Dokumen final yang sudah ditandatangani dapat diunduh dari tombol `Unduh SIJ Final`.</div>
+            </div>
+          {% elif record.status == 'Menunggu Upload SIJ Final' %}
+            <div class="alert alert-info mt-3 mb-0">
+              <div class="fw-semibold">Menunggu dokumen final</div>
+              <div>Pengajuan sudah disetujui dan sedang menunggu SIJ final yang telah ditandatangani untuk diunggah admin.</div>
+            </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

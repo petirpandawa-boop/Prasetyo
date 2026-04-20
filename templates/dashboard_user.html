@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Dashboard User</h1>
+    <p class="text-muted mb-0">Ringkasan data personil yang terhubung ke akun Anda.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{{ url_for('logout') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary">Logout</button></form>
+  </div>
+</div>
+
+{% if personil %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4 text-center">
+        <img src="{{ photo_url(personil) }}" alt="{{ personil.nama }}" class="detail-photo mb-3" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/default-personil.svg') }}';">
+        <h2 class="h5 mb-1">{{ personil.nama }}</h2>
+        <p class="text-muted mb-0">{{ personil.identifier_label }}: {{ personil.primary_identifier }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Nama</div>
+              <div class="info-value">{{ personil.nama }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">{{ personil.identifier_label }}</div>
+              <div class="info-value">{{ personil.primary_identifier }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Jabatan Aktif</div>
+              <div class="info-value">{{ personil.jabatan_aktif }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Satuan</div>
+              <div class="info-value">{{ personil.satuan or "-" }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('detail_personil', personil_id=personil.id) }}" class="btn btn-primary">Lihat Detail Personil</a>
+          {% if user_can_export_own_pdf %}
+            <a href="{{ url_for('export_detail_personil_pdf', personil_id=personil.id) }}" class="btn btn-outline-dark">Export PDF Saya</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <h2 class="h5 mb-2">Data Personil Belum Tersedia</h2>
+    <p class="text-muted mb-3">
+      Akun <strong>{{ account_user.username }}</strong> belum terhubung dengan data personil yang valid.
+      Silakan hubungi admin atau super admin agar relasinya diperiksa.
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{{ url_for('logout') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary">Logout</button></form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

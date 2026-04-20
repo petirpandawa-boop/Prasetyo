@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Master Korps</h1>
+    <p class="text-muted mb-0">Kelola daftar korps militer terstruktur agar input personil lebih konsisten dan statistik dashboard lebih akurat.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('dashboard_super_admin') }}" class="btn btn-outline-secondary">Dashboard</a>
+    <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Data Personil</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-4 col-xxl-3">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 mb-0">{{ 'Edit Korps' if korps_edit_item else 'Tambah Korps' }}</h2>
+          {% if korps_edit_item %}
+            <a href="{{ url_for('master_korps_index') }}" class="btn btn-sm btn-outline-secondary">Batal</a>
+          {% endif %}
+        </div>
+        <form method="post" novalidate>
+          {% if korps_edit_item %}
+            <input type="hidden" name="item_id" value="{{ korps_edit_item.id }}">
+          {% endif %}
+          <div class="mb-3">
+            <label for="nama_korps" class="form-label">Nama Korps</label>
+            <input type="text" class="form-control" id="nama_korps" name="nama_korps" maxlength="80" required value="{{ form_data.get('nama_korps', '') }}">
+          </div>
+          <div class="mb-3">
+            <label for="strata_militer" class="form-label">Strata Militer</label>
+            <select class="form-select" id="strata_militer" name="strata_militer" required>
+              {% for option_value, option_label in korps_group_choices %}
+                <option value="{{ option_value }}" {% if form_data.get('strata_militer', 'Perwira') == option_value %}selected{% endif %}>{{ option_label }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Korps `Perwira` otomatis juga dipakai untuk `PATI`.</div>
+          </div>
+          <div class="mb-3">
+            <label for="urutan" class="form-label">Urutan</label>
+            <input type="number" class="form-control" id="urutan" name="urutan" min="0" value="{{ form_data.get('urutan', '0') }}">
+          </div>
+          <div class="mb-4">
+            <label for="is_active" class="form-label">Status</label>
+            <select class="form-select" id="is_active" name="is_active">
+              <option value="1" {% if form_data.get('is_active', '1') == '1' %}selected{% endif %}>Aktif</option>
+              <option value="0" {% if form_data.get('is_active') == '0' %}selected{% endif %}>Nonaktif</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary">Simpan Master Korps</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-8 col-xxl-9">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4 master-table-panel">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 mb-0">Daftar Master Korps</h2>
+          <span class="badge text-bg-light">{{ korps_records|length }} data</span>
+        </div>
+        {% if korps_records %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 master-data-table">
+              <thead class="table-light">
+                <tr>
+                  <th>Korps</th>
+                  <th>Strata</th>
+                  <th>Urutan</th>
+                  <th>Status</th>
+                  <th class="text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in korps_records %}
+                  <tr>
+                    <td>{{ item.nama_korps }}</td>
+                    <td>{{ item.strata_label }}</td>
+                    <td>{{ item.urutan or 0 }}</td>
+                    <td>
+                      <span class="badge text-bg-{{ 'success' if item.is_active else 'secondary' }}">
+                        {{ 'Aktif' if item.is_active else 'Nonaktif' }}
+                      </span>
+                    </td>
+                    <td class="text-end">
+                      <a href="{{ url_for('master_korps_index', edit_id=item.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                      <form method="post" action="{{ url_for('master_korps_toggle', korps_id=item.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                          {{ 'Nonaktifkan' if item.is_active else 'Aktifkan' }}
+                        </button>
+                      </form>
+                      {% if is_super_admin %}
+                        <form method="post" action="{{ url_for('master_korps_delete', korps_id=item.id) }}" class="d-inline" onsubmit="return confirm('Hapus master korps ini secara permanen? Tindakan ini tidak dapat dibatalkan.');">
+                          <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada data master korps.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

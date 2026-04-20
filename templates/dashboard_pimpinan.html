@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Dashboard Pimpinan</h1>
+    <p class="text-muted mb-0">Ringkasan strategis untuk sidang penempatan jabatan dan pengendalian personel Koarmada III.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('pimpinan_jabatan_kosong') }}" class="btn btn-outline-primary">Lihat Jabatan Kosong</a>
+    <a href="{{ url_for('pimpinan_personel_index') }}" class="btn btn-outline-secondary">Lihat Data Personel</a>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Ringkasan Kekuatan Personel</h2>
+        <div class="row g-3">
+          {% for label, value in [
+            ('Total Personel', pimpinan_dashboard.kekuatan_personel.total_personel),
+            ('Total Militer', pimpinan_dashboard.kekuatan_personel.total_militer),
+            ('Total PNS', pimpinan_dashboard.kekuatan_personel.total_pns),
+            ('Perwira', pimpinan_dashboard.kekuatan_personel.total_perwira),
+            ('Bintara', pimpinan_dashboard.kekuatan_personel.total_bintara),
+            ('Tamtama', pimpinan_dashboard.kekuatan_personel.total_tamtama)
+          ] %}
+          <div class="col-6">
+            <div class="border rounded p-3 h-100">
+              <div class="small text-muted">{{ label }}</div>
+              <div class="fs-4 fw-semibold">{{ value }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Ringkasan Formasi Jabatan</h2>
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <div class="border rounded p-3 h-100">
+              <div class="small text-muted">Total Formasi</div>
+              <div class="fs-4 fw-semibold">{{ pimpinan_dashboard.formasi.total_formasi }}</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="border rounded p-3 h-100">
+              <div class="small text-muted">Terisi</div>
+              <div class="fs-4 fw-semibold text-success">{{ pimpinan_dashboard.formasi.total_terisi }}</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="border rounded p-3 h-100">
+              <div class="small text-muted">Kosong</div>
+              <div class="fs-4 fw-semibold text-danger">{{ pimpinan_dashboard.formasi.total_kosong }}</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="border rounded p-3 h-100">
+              <div class="small text-muted">% Kosong</div>
+              <div class="fs-4 fw-semibold text-danger">{{ pimpinan_dashboard.formasi.persen_kosong }}%</div>
+            </div>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Strata</th>
+                <th>Terisi</th>
+                <th>Kosong</th>
+                <th>% Terisi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in pimpinan_dashboard.formasi["items"] %}
+              <tr>
+                <td>{{ item.strata_label }}</td>
+                <td>{{ item.terisi }}</td>
+                <td>{{ item.kosong }}</td>
+                <td>{{ item.persen_terisi }}%</td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-3">Belum ada data formasi.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Status Personel Aktual</h2>
+        <div class="row g-3">
+          {% for label, value in [
+            ('Sakit', pimpinan_dashboard.status_kehadiran['Sakit']),
+            ('Izin', pimpinan_dashboard.status_kehadiran['Izin']),
+            ('Cuti', pimpinan_dashboard.status_kehadiran['Cuti']),
+            ('BKO Keluar', pimpinan_dashboard.status_penugasan['BKO Keluar']),
+            ('BKO Masuk', pimpinan_dashboard.status_penugasan['BKO Masuk']),
+            ('Pendidikan', pimpinan_dashboard.status_penugasan['Pendidikan']),
+            ('Tugas Operasi', pimpinan_dashboard.status_penugasan['Tugas Operasi Luar Pangkalan'])
+          ] %}
+          <div class="col-6">
+            <div class="border rounded p-3 h-100">
+              <div class="small text-muted">{{ label }}</div>
+              <div class="fs-5 fw-semibold">{{ value }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h5 mb-0">Akses Cepat</h2>
+          <span class="badge text-bg-light">Read-only</span>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <a href="{{ url_for('pimpinan_jabatan_kosong') }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center border rounded-3">
+            Filter Jabatan Kosong
+            <span class="badge text-bg-primary rounded-pill">{{ pimpinan_dashboard.formasi.total_kosong }}</span>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{{ url_for('pimpinan_personel_index') }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center border rounded-3">
+            Filter Data Personel
+            <span class="badge text-bg-secondary rounded-pill">{{ pimpinan_dashboard.kekuatan_personel.total_personel }}</span>
+            </a>
+          </div>
+          <div class="col-md-4">
+            <a href="{{ url_for('pimpinan_kandidat_penempatan') }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center border rounded-3">
+            Kandidat Penempatan
+            <span class="badge text-bg-light rounded-pill">Awal</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

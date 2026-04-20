@@ -1,0 +1,1149 @@
+{% extends "base.html" %}
+{% macro tab_label(tab_key, relation_tab_map, workspace_tab_labels) -%}
+  {%- if workspace_tab_labels.get(tab_key) -%}{{ workspace_tab_labels.get(tab_key) }}
+  {%- elif tab_key == 'status_kesehatan' -%}Status Kesehatan
+  {%- elif tab_key == 'riwayat_samapta' -%}Riwayat Samapta
+  {%- else -%}{{ relation_tab_map.get(tab_key).label if relation_tab_map.get(tab_key) else tab_key|replace('_', ' ')|title }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro render_relation_tab(tab) %}
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 mb-0">{% if tab.edit_item %}Edit{% else %}Tambah{% endif %} {{ tab.label }}</h2>
+          <span class="badge text-bg-light">{{ tab.count }} data</span>
+        </div>
+        <form method="post" action="{{ tab.form_action }}" enctype="multipart/form-data" novalidate>
+          {% if tab.edit_item %}
+            <input type="hidden" name="item_id" value="{{ tab.edit_item.id }}">
+          {% endif %}
+          <div class="row g-3">
+            {% for field in tab.config.fields %}
+              <div class="col-12">
+                <label for="{{ tab.key }}-{{ field.name }}" class="form-label">{{ field.label }}</label>
+                {% if field.type == 'select' %}
+                  <select class="form-select" id="{{ tab.key }}-{{ field.name }}" name="{{ field.name }}" {% if field.required %}required{% endif %}>
+                    <option value="">Pilih {{ field.label|lower }}</option>
+                    {% for option_value, option_label in field.choices %}
+                      <option value="{{ option_value }}" {% if field.name == 'pangkat' %}data-rank-group="{{ 'PATI' if option_value in ['Laksamana Pertama', 'Laksamana Muda'] else ('Perwira' if option_value in ['Letnan Dua', 'Letnan Satu', 'Kapten', 'Mayor', 'Letkol', 'Kolonel'] else ('Bintara' if option_value in ['Sersan Dua', 'Sersan Satu', 'Sersan Kepala', 'Sersan Mayor', 'Pelda', 'Peltu'] else 'Tamtama')) }}"{% endif %} {% if tab.form_data.get(field.name, '') == option_value %}selected{% endif %}>{{ option_label }}</option>
+                    {% endfor %}
+                  </select>
+                {% elif field.type == 'date' %}
+                  <input type="date" class="form-control" id="{{ tab.key }}-{{ field.name }}" name="{{ field.name }}" value="{{ tab.form_data.get(field.name, '') }}" {% if field.required %}required{% endif %}>
+                {% elif field.type == 'number' %}
+                  <input type="number" class="form-control" id="{{ tab.key }}-{{ field.name }}" name="{{ field.name }}" value="{{ tab.form_data.get(field.name, '') }}" {% if field.required %}required{% endif %}>
+                {% elif field.type == 'textarea' %}
+                  <textarea class="form-control" id="{{ tab.key }}-{{ field.name }}" name="{{ field.name }}" rows="3" {% if field.required %}required{% endif %}>{{ tab.form_data.get(field.name, '') }}</textarea>
+                {% elif field.type == 'file' %}
+                  <input type="file" class="form-control" id="{{ tab.key }}-{{ field.name }}" name="{{ field.name }}" {% if field.required %}required{% endif %}>
+                  <div class="form-text">Format yang didukung: PDF, JPG, JPEG, PNG, WEBP.</div>
+                  {% if tab.edit_item and tab.edit_item|attr(field.name) %}
+                    <div class="small mt-2">
+                      File saat ini:
+                      <a href="{{ supporting_file_url(tab.edit_item|attr(field.name)) }}" target="_blank" rel="noopener">Lihat lampiran</a>
+                    </div>
+                  {% endif %}
+                {% else %}
+                  <input type="text" class="form-control" id="{{ tab.key }}-{{ field.name }}" name="{{ field.name }}" value="{{ tab.form_data.get(field.name, '') }}" {% if field.required %}required{% endif %}>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="mt-4 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">{% if tab.edit_item %}Update{% else %}Tambah{% endif %}</button>
+            {% if tab.edit_item %}
+              <a href="{{ url_for('edit_personil', personil_id=personil.id, tab=tab.key) }}" class="btn btn-outline-secondary">Batal Edit</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 mb-0">Daftar {{ tab.label }}</h2>
+          <span class="text-muted small">Kelola langsung dari halaman ini.</span>
+        </div>
+        {% if tab.records %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  {% for column_label, _column_key in tab.config.display_columns %}
+                    <th>{{ column_label }}</th>
+                  {% endfor %}
+                  <th class="text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for record in tab.records %}
+                  <tr>
+                    {% for _column_label, column_key in tab.config.display_columns %}
+                      <td>
+                        {% if column_key.endswith('_filename') and record|attr(column_key) %}
+                          <a href="{{ supporting_file_url(record|attr(column_key)) }}" target="_blank" rel="noopener">Lihat Lampiran</a>
+                        {% else %}
+                          {{ format_display_value(record|attr(column_key)) }}
+                        {% endif %}
+                      </td>
+                    {% endfor %}
+                    <td class="text-end">
+                      <a href="{{ url_for('edit_personil', personil_id=personil.id, tab=tab.key, edit_relation=tab.key, edit_item=record.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                      <form action="{{ url_for('delete_personil_relation', personil_id=personil.id, relation_key=tab.key, item_id=record.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus data ini?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada data {{ tab.label|lower }}.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+{% if personil %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Workspace Edit Personil</h1>
+    <p class="text-muted mb-0">{{ personil.nama }} / {{ personil.primary_identifier }}. Seluruh data utama dan riwayat dikelola dari satu halaman kerja.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('detail_personil', personil_id=personil.id) }}" class="btn btn-outline-dark">Lihat Detail</a>
+    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Kembali ke Daftar</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-3 p-lg-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-auto">
+        <img src="{{ photo_url(personil) }}" alt="{{ personil.nama }}" class="detail-photo workspace-photo" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/default-personil.svg') }}';">
+      </div>
+      <div class="col">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Jabatan Aktif</div>
+              <div class="workspace-kpi-value">{{ personil.jabatan_aktif }}</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">{{ 'Golongan Aktif' if personil.is_pns else 'Pangkat Aktif' }}</div>
+              <div class="workspace-kpi-value">{{ personil.pangkat_aktif }}</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Satuan</div>
+              <div class="workspace-kpi-value">{{ personil.satuan or "-" }}</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Lama Jabatan</div>
+              <div class="workspace-kpi-value">{{ personil.lama_jabatan }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Workspace Tambah Personil</h1>
+    <p class="text-muted mb-0">Gunakan workspace yang sama seperti mode edit. Simpan identitas utama sekali, lalu seluruh tab riwayat langsung aktif tanpa workflow terpisah.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Kembali ke Daftar</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-3 p-lg-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-auto">
+        <img src="{{ url_for('static', filename='img/default-personil.svg') }}" alt="Foto personil" class="detail-photo workspace-photo">
+      </div>
+      <div class="col">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Status</div>
+              <div class="workspace-kpi-value">Draft Baru</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Tab Aktif</div>
+              <div class="workspace-kpi-value">Identitas</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Riwayat</div>
+              <div class="workspace-kpi-value">Menunggu Simpan</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="workspace-kpi">
+              <div class="workspace-kpi-label">Mode</div>
+              <div class="workspace-kpi-value">Terpadu</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% for tab_row in edit_tab_rows %}
+<ul class="nav nav-tabs workspace-tabs workspace-tabs-row {% if not loop.last %}mb-2{% else %}mb-4{% endif %}" role="tablist">
+  {% for tab_key in tab_row %}
+    {% set is_locked = is_create_mode and tab_key != 'identitas' %}
+    <li class="nav-item workspace-tab-item" role="presentation">
+      {% if is_locked %}
+        <span class="nav-link disabled workspace-tab-disabled" aria-disabled="true">{{ tab_label(tab_key, relation_tab_map, workspace_tab_labels) }}</span>
+      {% else %}
+        <a
+          class="nav-link {% if active_tab == tab_key %}active{% endif %}"
+          href="{{ url_for('edit_personil', personil_id=personil.id, tab=tab_key) if personil else url_for('tambah_personil', tab=tab_key) }}"
+          role="tab"
+          aria-selected="{{ 'true' if active_tab == tab_key else 'false' }}"
+        >
+          {{ tab_label(tab_key, relation_tab_map, workspace_tab_labels) }}
+        </a>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+
+{% if is_create_mode %}
+<div class="alert alert-info border-0 shadow-sm mb-4">
+  Simpan identitas utama terlebih dahulu untuk membuat record personil. Setelah itu Anda langsung masuk ke workspace edit yang sama dan seluruh tab riwayat aktif.
+</div>
+{% endif %}
+
+{% if active_tab == 'identitas' %}
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-4">
+      <div>
+        <h2 class="h4 mb-1">Identitas Utama</h2>
+        <p class="text-muted mb-0">Form utama untuk data induk personil. Tombol simpan tetap berada di tab ini agar cepat dipakai saat koreksi harian.</p>
+      </div>
+    </div>
+    <form method="post" enctype="multipart/form-data" novalidate>
+      <div class="workspace-identitas-layout">
+        <section class="workspace-identity-card">
+          <div class="workspace-identity-heading">
+            <h3 class="h5 mb-1">Identitas Dasar</h3>
+            <p class="text-muted small mb-0">Data induk utama, pangkat/golongan, dan penempatan jabatan aktif dikelompokkan di sini.</p>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label for="jenis_personil" class="form-label">Jenis Personil</label>
+              <select class="form-select" id="jenis_personil" name="jenis_personil" required>
+                {% for option_value, option_label in personil_type_choices %}
+                  <option value="{{ option_value }}" {% if form_data.get('jenis_personil', jenis_personil) == option_value %}selected{% endif %}>{{ option_label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="status_pernikahan" class="form-label">Status Pernikahan</label>
+              <select class="form-select" id="status_pernikahan" name="status_pernikahan">
+                <option value="">Pilih status</option>
+                {% for choice in status_pernikahan_choices %}
+                  <option value="{{ choice }}" {% if form_data.get('status_pernikahan', '') == choice %}selected{% endif %}>{{ choice }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3 status-pernikahan-td-only">
+              <label for="akomodasi" class="form-label">Akomodasi</label>
+              <input type="text" class="form-control" id="akomodasi" name="akomodasi" maxlength="120" value="{{ form_data.get('akomodasi', '') }}">
+              <div class="form-text">Ditampilkan hanya saat Status Pernikahan = TD.</div>
+            </div>
+            <div class="col-md-6">
+              <label for="nama" class="form-label">Nama</label>
+              <input type="text" class="form-control" id="nama" name="nama" maxlength="120" minlength="3" required value="{{ form_data.get('nama', '') }}">
+            </div>
+            <div class="col-md-3 personil-type-only" data-personil-type="militer">
+              <label for="nrp" class="form-label">NRP</label>
+              <input type="text" class="form-control" id="nrp" name="nrp" maxlength="50" minlength="4" value="{{ form_data.get('nrp', '') }}">
+            </div>
+            <div class="col-md-3 personil-type-only" data-personil-type="pns">
+              <label for="nip" class="form-label">NIP</label>
+              <input type="text" class="form-control" id="nip" name="nip" maxlength="50" value="{{ form_data.get('nip', '') }}">
+            </div>
+
+            <div class="col-md-3 personil-type-only" data-personil-type="militer">
+              <label for="kelompok_militer" class="form-label">Strata Militer</label>
+              <select class="form-select" id="kelompok_militer" name="kelompok_militer">
+                <option value="">Pilih strata militer</option>
+                {% for option_value, option_label in military_group_choices %}
+                  <option value="{{ option_value }}" {% if form_data.get('kelompok_militer', '') == option_value %}selected{% endif %}>{{ option_label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3 personil-type-only" data-personil-type="militer">
+              <label for="pangkat_militer" class="form-label">Pangkat Militer</label>
+              <select class="form-select" id="pangkat_militer" name="pangkat_militer">
+                <option value="">Pilih pangkat militer</option>
+                {% for option_value, option_label in military_rank_choices %}
+                  <option value="{{ option_value }}" data-rank-group="{{ 'PATI' if option_value in ['Laksamana Pertama', 'Laksamana Muda'] else ('Perwira' if option_value in ['Letnan Dua', 'Letnan Satu', 'Kapten', 'Mayor', 'Letkol', 'Kolonel'] else ('Bintara' if option_value in ['Sersan Dua', 'Sersan Satu', 'Sersan Kepala', 'Sersan Mayor', 'Pelda', 'Peltu'] else 'Tamtama')) }}" {% if form_data.get('pangkat_militer', '') == option_value %}selected{% endif %}>{{ option_label }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Pilihan pangkat akan otomatis menyesuaikan strata militer.</div>
+            </div>
+            <div class="col-md-3 personil-type-only" data-personil-type="militer">
+              <label for="korps" class="form-label">Korps</label>
+              <select class="form-select" id="korps" name="korps">
+                <option value="">Pilih korps</option>
+                {% for option in korps_option_entries %}
+                  <option
+                    value="{{ option.value }}"
+                    data-korps-group="{{ option.group }}"
+                    data-korps-legacy="{{ 'true' if option.is_legacy else 'false' }}"
+                    {% if form_data.get('korps', '') == option.value %}selected{% endif %}
+                  >
+                    {{ option.label }}
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Pilihan korps akan otomatis menyesuaikan strata militer. PATI mengikuti daftar korps Perwira.</div>
+            </div>
+            <div class="col-md-3 personil-type-only" data-personil-type="militer" data-personil-strata="Bintara,Tamtama">
+              <label for="asal_lulusan" class="form-label">Asal Lulusan</label>
+              <select class="form-select" id="asal_lulusan" name="asal_lulusan">
+                <option value="">Pilih asal lulusan</option>
+                {% for option_value, option_label in asal_lulusan_choices %}
+                  <option value="{{ option_value }}" {% if form_data.get('asal_lulusan', '') == option_value %}selected{% endif %}>{{ option_label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4 personil-type-only" data-personil-type="pns">
+              <label for="golongan_pns" class="form-label">Golongan PNS</label>
+              <input type="text" class="form-control" id="golongan_pns" name="golongan_pns" maxlength="50" value="{{ form_data.get('golongan_pns', '') }}">
+            </div>
+            <div class="col-md-4 personil-type-only" data-personil-type="pns">
+              <label for="ruang_pns" class="form-label">Pangkat PNS</label>
+              <input type="text" class="form-control" id="ruang_pns" name="ruang_pns" maxlength="20" value="{{ form_data.get('ruang_pns', '') }}">
+            </div>
+
+            <div class="col-md-4">
+              <label for="satuan" class="form-label">Satuan</label>
+              <select class="form-select" id="satuan" name="satuan" required>
+                <option value="">Pilih satuan</option>
+                {% for option in satuan_option_entries %}
+                  <option value="{{ option.value }}" {% if form_data.get('satuan', '') == option.value %}selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="formasi_jabatan_id" class="form-label">Formasi Jabatan</label>
+              <select class="form-select" id="formasi_jabatan_id" name="formasi_jabatan_id" required>
+                <option value="">Pilih formasi jabatan</option>
+                {% for option in formasi_option_entries %}
+                  <option
+                    value="{{ option.value }}"
+                    data-satuan="{{ option.satuan }}"
+                    data-formasi-status="{{ option.status }}"
+                    data-jenis-formasi="{{ option.jenis_formasi }}"
+                    data-strata-jabatan="{{ option.strata_jabatan }}"
+                    data-pangkat-target="{{ option.pangkat_target }}"
+                    data-korps-target-values="{{ option.korps_target_values|join(',') }}"
+                    data-korps-target-display="{{ option.korps_target_display }}"
+                    data-korps-target-has-bs="{{ 'true' if option.korps_target_has_bs else 'false' }}"
+                    data-golongan-target="{{ option.golongan_target }}"
+                    data-kelas-jabatan="{{ option.kelas_jabatan }}"
+                    {% if form_data.get('formasi_jabatan_id', '') == option.value %}selected{% endif %}
+                  >
+                    {{ option.label }}
+                    {% if option.jenis_formasi %} / {{ option.jenis_formasi }}{% endif %}
+                    {% if option.jenis_formasi == 'Militer' and option.pangkat_target %} / {{ option.pangkat_target }}{% endif %}
+                    {% if option.jenis_formasi == 'PNS' and option.golongan_target %} / Gol. {{ option.golongan_target }}{% endif %}
+                    {% if option.kelas_jabatan %} / KJ {{ option.kelas_jabatan }}{% endif %}
+                    {% if option.pengisi %} / {{ option.pengisi }}{% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Hanya formasi aktif yang masih kosong atau sudah terpasang pada personil ini yang bisa dipilih.</div>
+              <div class="alert alert-warning py-2 px-3 mt-2 d-none" id="formasi-korps-warning" role="alert"></div>
+            </div>
+            <div class="col-md-4">
+              <label for="jabatan" class="form-label">Jabatan Aktif</label>
+              <input type="text" class="form-control" id="jabatan" name="jabatan" readonly value="{{ form_data.get('jabatan', '') }}">
+              <div class="form-text">Jabatan aktif diambil otomatis dari master formasi jabatan yang dipilih.</div>
+            </div>
+            <div class="col-md-6">
+              <label for="profesi" class="form-label">Profesi</label>
+              <input type="text" class="form-control" id="profesi" name="profesi" maxlength="160" value="{{ form_data.get('profesi', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="foto" class="form-label">Foto Personil</label>
+              <input type="file" class="form-control" id="foto" name="foto" accept=".jpg,.jpeg,.png,.webp">
+              <div class="form-text">Format yang didukung: JPG, JPEG, PNG, WEBP. Maksimal 2 MB.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="workspace-identity-card">
+          <div class="workspace-identity-heading">
+            <h3 class="h5 mb-1">Data Pribadi</h3>
+            <p class="text-muted small mb-0">Informasi personal dan kontak dikelompokkan agar lebih mudah dibaca saat input atau koreksi data.</p>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="tempat_lahir" class="form-label">Tempat Lahir</label>
+              <input type="text" class="form-control" id="tempat_lahir" name="tempat_lahir" maxlength="120" value="{{ form_data.get('tempat_lahir', '') }}">
+            </div>
+            <div class="col-md-4">
+              <label for="jenis_kelamin" class="form-label">Jenis Kelamin</label>
+              <select class="form-select" id="jenis_kelamin" name="jenis_kelamin">
+                <option value="">Pilih jenis kelamin</option>
+                <option value="L" {% if form_data.get('jenis_kelamin') == 'L' %}selected{% endif %}>Laki-laki</option>
+                <option value="P" {% if form_data.get('jenis_kelamin') == 'P' %}selected{% endif %}>Perempuan</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="agama" class="form-label">Agama</label>
+              <select class="form-select" id="agama" name="agama">
+                <option value="">Pilih agama</option>
+                {% for choice in agama_choices %}
+                  <option value="{{ choice }}" {% if form_data.get('agama', '') == choice %}selected{% endif %}>{{ choice }}</option>
+                {% endfor %}
+                {% if form_data.get('agama') and form_data.get('agama') not in agama_choices %}
+                  <option value="{{ form_data.get('agama') }}" selected>{{ form_data.get('agama') }} (data lama)</option>
+                {% endif %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="suku" class="form-label">Suku</label>
+              <input type="text" class="form-control" id="suku" name="suku" maxlength="120" value="{{ form_data.get('suku', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="no_hp" class="form-label">No HP</label>
+              <input type="text" class="form-control" id="no_hp" name="no_hp" maxlength="30" value="{{ form_data.get('no_hp', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="email" class="form-label">Email</label>
+              <input type="email" class="form-control" id="email" name="email" maxlength="120" value="{{ form_data.get('email', '') }}">
+            </div>
+            <div class="col-12">
+              <label for="alamat" class="form-label">Alamat</label>
+              <textarea class="form-control" id="alamat" name="alamat" rows="3">{{ form_data.get('alamat', '') }}</textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="workspace-identity-card">
+          <div class="workspace-identity-heading">
+            <h3 class="h5 mb-1">Status Kedudukan / Penempatan</h3>
+            <p class="text-muted small mb-0">Kedudukan dinas dan informasi BKO tetap dipertahankan, tetapi dipisah ke area khusus agar lebih mudah dipahami.</p>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="kedudukan_dinas" class="form-label">Definitif / BKO</label>
+              <select class="form-select" id="kedudukan_dinas" name="kedudukan_dinas">
+                {% for choice in kedudukan_dinas_choices %}
+                  <option value="{{ choice }}" {% if form_data.get('kedudukan_dinas', 'Definitif') == choice %}selected{% endif %}>{{ choice }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4 kedudukan-bko-only">
+              <label for="bko_satuan_asal" class="form-label">Satuan Asal</label>
+              <input type="text" class="form-control" id="bko_satuan_asal" name="bko_satuan_asal" value="{{ form_data.get('bko_satuan_asal', '') }}">
+            </div>
+            <div class="col-md-4 kedudukan-bko-only">
+              <label for="bko_dasar_nomor_surat" class="form-label">Dasar / Nomor Surat</label>
+              <input type="text" class="form-control" id="bko_dasar_nomor_surat" name="bko_dasar_nomor_surat" value="{{ form_data.get('bko_dasar_nomor_surat', '') }}">
+            </div>
+            <div class="col-12 kedudukan-bko-only">
+              <label for="bko_keterangan" class="form-label">Keterangan BKO Masuk</label>
+              <textarea class="form-control" id="bko_keterangan" name="bko_keterangan" rows="2">{{ form_data.get('bko_keterangan', '') }}</textarea>
+            </div>
+            <div class="col-12">
+              <label for="keterangan" class="form-label">Keterangan</label>
+              <textarea class="form-control" id="keterangan" name="keterangan" rows="4">{{ form_data.get('keterangan', '') }}</textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="workspace-identity-card workspace-date-card">
+          <div class="workspace-identity-heading">
+            <h3 class="h5 mb-1">Tanggal-Tanggal Penting</h3>
+            <p class="text-muted small mb-0">Semua tanggal utama pada identitas ditempatkan dalam satu area khusus agar admin tidak perlu mencari di banyak posisi.</p>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="tanggal_lahir" class="form-label">Tanggal Lahir</label>
+              <input type="date" class="form-control" id="tanggal_lahir" name="tanggal_lahir" value="{{ form_data.get('tanggal_lahir', '') }}">
+            </div>
+            <div class="col-md-6">
+              <label for="tanggal_masuk" class="form-label">Tanggal Masuk</label>
+              <input type="date" class="form-control" id="tanggal_masuk" name="tanggal_masuk" required value="{{ form_data.get('tanggal_masuk', '') }}">
+            </div>
+            <div class="col-md-6 personil-type-only" data-personil-type="militer">
+              <label for="tmt_tni" class="form-label">TMT TNI</label>
+              <input type="date" class="form-control" id="tmt_tni" name="tmt_tni" value="{{ form_data.get('tmt_tni', '') }}">
+            </div>
+            <div class="col-md-6 personil-type-only" data-personil-type="militer">
+              <label for="tmt_fiktif" class="form-label">TMT Fiktif</label>
+              <input type="date" class="form-control" id="tmt_fiktif" name="tmt_fiktif" value="{{ form_data.get('tmt_fiktif', '') }}">
+            </div>
+            <div class="col-md-6 personil-type-only" data-personil-type="pns">
+              <label for="tmt_pns" class="form-label">TMT PNS</label>
+              <input type="date" class="form-control" id="tmt_pns" name="tmt_pns" value="{{ form_data.get('tmt_pns', '') }}">
+            </div>
+            <div class="col-md-6 kedudukan-bko-only">
+              <label for="bko_tanggal_mulai" class="form-label">Tanggal Mulai BKO</label>
+              <input type="date" class="form-control" id="bko_tanggal_mulai" name="bko_tanggal_mulai" value="{{ form_data.get('bko_tanggal_mulai', '') }}">
+            </div>
+            <div class="col-md-6 kedudukan-bko-only">
+              <label for="bko_tanggal_selesai" class="form-label">Tanggal Selesai BKO</label>
+              <input type="date" class="form-control" id="bko_tanggal_selesai" name="bko_tanggal_selesai" value="{{ form_data.get('bko_tanggal_selesai', '') }}">
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="mt-4 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">{{ 'Simpan dan Aktifkan Tab Lainnya' if is_create_mode else 'Simpan Identitas Utama' }}</button>
+        {% if personil %}
+          <a href="{{ url_for('detail_personil', personil_id=personil.id) }}" class="btn btn-outline-dark">Lihat Detail</a>
+        {% endif %}
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">{{ 'Batal' if is_create_mode else 'Kembali' }}</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% elif personil and active_tab in ['riwayat_karier_penghargaan', 'pendidikan_gabungan', 'bahasa'] %}
+<div class="workspace-combined-stack">
+  <div class="card shadow-sm border-0 workspace-combined-intro">
+    <div class="card-body p-4">
+      <h2 class="h4 mb-1">{{ workspace_tab_labels.get(active_tab) }}</h2>
+      <p class="text-muted mb-0">Data yang serumpun digabung ke dalam satu tab, tetapi tiap kelompok tetap dipisahkan ke section yang jelas agar input lebih ringan dan mudah dibaca.</p>
+    </div>
+  </div>
+  {% for section_key in workspace_tab_sections.get(active_tab, []) %}
+    {% set section_tab = relation_tab_map.get(section_key) %}
+    {% if section_tab %}
+      <section class="workspace-group-section">
+        <div class="workspace-group-heading">
+          <h3 class="h5 mb-1">{{ section_tab.label }}</h3>
+          <p class="text-muted small mb-0">Kelola {{ section_tab.label|lower }} tanpa keluar dari workspace yang sama.</p>
+        </div>
+        {{ render_relation_tab(section_tab) }}
+      </section>
+    {% endif %}
+  {% endfor %}
+</div>
+{% elif personil and active_tab == 'kesehatan_samapta' %}
+<div class="workspace-combined-stack">
+  <div class="card shadow-sm border-0 workspace-combined-intro">
+    <div class="card-body p-4">
+      <h2 class="h4 mb-1">{{ workspace_tab_labels.get(active_tab) }}</h2>
+      <p class="text-muted mb-0">Status kesehatan dan samapta ditampilkan dalam satu tab agar lebih ringkas, tetapi masing-masing tetap berada pada section tersendiri.</p>
+    </div>
+  </div>
+
+  <section class="workspace-group-section">
+    <div class="workspace-group-heading">
+      <h3 class="h5 mb-1">Status Kesehatan</h3>
+      <p class="text-muted small mb-0">Ringkasan status kesehatan aktif dan file pendukung tetap tersedia pada section ini.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-xl-4">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+              <h2 class="h5 mb-0">Status Kesehatan Terkini</h2>
+              <span class="badge text-bg-light">{{ status_kesehatan.status_kesehatan if status_kesehatan and status_kesehatan.status_kesehatan else 'Belum ada' }}</span>
+            </div>
+            <form method="post" action="{{ url_for('manage_status_kesehatan', personil_id=personil.id) }}" enctype="multipart/form-data" novalidate>
+              <div class="mb-3">
+                <label for="status_kesehatan" class="form-label">Status Kesehatan</label>
+                <select class="form-select" id="status_kesehatan" name="status_kesehatan">
+                  <option value="">Pilih status kesehatan</option>
+                  {% for choice in status_kesehatan_choices %}
+                    <option value="{{ choice }}" {% if status_kesehatan_form.get('status_kesehatan', '') == choice %}selected{% endif %}>{{ choice }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="mb-3">
+                <label for="file_hasil_kesehatan" class="form-label">File Hasil Kesehatan</label>
+                <input type="file" class="form-control" id="file_hasil_kesehatan" name="file_hasil_kesehatan" accept=".pdf,.jpg,.jpeg,.png,.webp">
+                <div class="form-text">Mendukung PDF dan gambar. File lama tidak akan hilang kecuali Anda ganti atau centang hapus file.</div>
+              </div>
+              <div class="mb-3">
+                <label for="keterangan_status_kesehatan" class="form-label">Keterangan</label>
+                <textarea class="form-control" id="keterangan_status_kesehatan" name="keterangan" rows="5">{{ status_kesehatan_form.get('keterangan', '') }}</textarea>
+              </div>
+              {% if supporting_file_url %}
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" value="1" id="remove_file" name="remove_file" {% if status_kesehatan_form.get('remove_file') == '1' %}checked{% endif %}>
+                <label class="form-check-label" for="remove_file">Hapus file hasil kesehatan saat disimpan</label>
+              </div>
+              {% endif %}
+              <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary">Simpan Status Kesehatan</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="col-xl-8">
+        <div class="card shadow-sm border-0">
+          <div class="card-body p-4">
+            <h2 class="h5 mb-3">Ringkasan Status Kesehatan</h2>
+            <dl class="row mb-0">
+              <dt class="col-sm-3">Status</dt>
+              <dd class="col-sm-9">{{ status_kesehatan.status_kesehatan if status_kesehatan and status_kesehatan.status_kesehatan else '-' }}</dd>
+              <dt class="col-sm-3">File Hasil</dt>
+              <dd class="col-sm-9">
+                {% if supporting_file_url %}
+                  <a href="{{ supporting_file_url }}" target="_blank" rel="noopener">Lihat / Unduh File</a>
+                {% else %}
+                  -
+                {% endif %}
+              </dd>
+              <dt class="col-sm-3">Keterangan</dt>
+              <dd class="col-sm-9">{{ status_kesehatan.keterangan if status_kesehatan and status_kesehatan.keterangan else '-' }}</dd>
+              <dt class="col-sm-3">Terakhir Diperbarui</dt>
+              <dd class="col-sm-9">{{ format_display_value(status_kesehatan.updated_at) if status_kesehatan else '-' }}</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="workspace-group-section">
+    <div class="workspace-group-heading">
+      <h3 class="h5 mb-1">Samapta</h3>
+      <p class="text-muted small mb-0">Riwayat samapta tetap lengkap, hanya dipindahkan ke section yang serumpun dengan kesehatan.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-xl-4">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+              <h2 class="h5 mb-0">{% if samapta_edit_item %}Edit{% else %}Tambah{% endif %} Riwayat Samapta</h2>
+              <span class="badge text-bg-light">{{ recent_samapta_records|length }} data tampil</span>
+            </div>
+            <form method="post" action="{{ url_for('manage_riwayat_samapta', personil_id=personil.id) }}" novalidate>
+              {% if samapta_edit_item %}
+                <input type="hidden" name="item_id" value="{{ samapta_edit_item.id }}">
+              {% endif %}
+              <div class="row g-3">
+                <div class="col-12">
+                  <label for="tanggal_tes" class="form-label">Tanggal Tes</label>
+                  <input type="date" class="form-control" id="tanggal_tes" name="tanggal_tes" value="{{ samapta_form.get('tanggal_tes', '') }}">
+                </div>
+                <div class="col-md-6">
+                  <label for="tahun_tes" class="form-label">Tahun Tes</label>
+                  <input type="number" class="form-control" id="tahun_tes" name="tahun_tes" min="1900" max="2100" value="{{ samapta_form.get('tahun_tes', '') }}">
+                </div>
+                <div class="col-md-6">
+                  <label for="semester" class="form-label">Semester</label>
+                  <select class="form-select" id="semester" name="semester">
+                    <option value="">Pilih semester</option>
+                    {% for choice in semester_choices %}
+                      <option value="{{ choice }}" {% if samapta_form.get('semester', '') == choice %}selected{% endif %}>{{ choice }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label for="periode_tes" class="form-label">Periode Tes</label>
+                  <input type="text" class="form-control" id="periode_tes" name="periode_tes" placeholder="Contoh: Semester I 2026" value="{{ samapta_form.get('periode_tes', '') }}">
+                </div>
+                <div class="col-12">
+                  <div class="border rounded-3 p-3 bg-light-subtle">
+                    <div class="fw-semibold mb-2">Hasil Mentah Samapta A, B, dan C</div>
+                    <div class="row g-3">
+                      <div class="col-md-6">
+                        <label for="baterai_a_lari" class="form-label">Lari ({{ samapta_unit_labels['baterai_a_lari'] }})</label>
+                        <input type="text" class="form-control" id="baterai_a_lari" name="baterai_a_lari" value="{{ samapta_form.get('baterai_a_lari', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="nilai_baterai_a" class="form-label">Nilai Baterai A</label>
+                        <input type="text" class="form-control" id="nilai_baterai_a" name="nilai_baterai_a" value="{{ samapta_form.get('nilai_baterai_a', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="baterai_b_pull_up" class="form-label">Pull Up ({{ samapta_unit_labels['baterai_b_pull_up'] }})</label>
+                        <input type="text" class="form-control" id="baterai_b_pull_up" name="baterai_b_pull_up" value="{{ samapta_form.get('baterai_b_pull_up', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="nilai_pull_up" class="form-label">Nilai Pull Up</label>
+                        <input type="text" class="form-control" id="nilai_pull_up" name="nilai_pull_up" value="{{ samapta_form.get('nilai_pull_up', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="baterai_b_push_up" class="form-label">Push Up ({{ samapta_unit_labels['baterai_b_push_up'] }})</label>
+                        <input type="text" class="form-control" id="baterai_b_push_up" name="baterai_b_push_up" value="{{ samapta_form.get('baterai_b_push_up', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="nilai_push_up" class="form-label">Nilai Push Up</label>
+                        <input type="text" class="form-control" id="nilai_push_up" name="nilai_push_up" value="{{ samapta_form.get('nilai_push_up', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="baterai_b_sit_up" class="form-label">Sit Up ({{ samapta_unit_labels['baterai_b_sit_up'] }})</label>
+                        <input type="text" class="form-control" id="baterai_b_sit_up" name="baterai_b_sit_up" value="{{ samapta_form.get('baterai_b_sit_up', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="nilai_sit_up" class="form-label">Nilai Sit Up</label>
+                        <input type="text" class="form-control" id="nilai_sit_up" name="nilai_sit_up" value="{{ samapta_form.get('nilai_sit_up', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="baterai_b_shuttle_run" class="form-label">Shuttle Run ({{ samapta_unit_labels['baterai_b_shuttle_run'] }})</label>
+                        <input type="text" class="form-control" id="baterai_b_shuttle_run" name="baterai_b_shuttle_run" value="{{ samapta_form.get('baterai_b_shuttle_run', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="nilai_shuttle_run" class="form-label">Nilai Shuttle Run</label>
+                        <input type="text" class="form-control" id="nilai_shuttle_run" name="nilai_shuttle_run" value="{{ samapta_form.get('nilai_shuttle_run', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="baterai_c_renang" class="form-label">Renang ({{ samapta_unit_labels['baterai_c_renang'] }})</label>
+                        <input type="text" class="form-control" id="baterai_c_renang" name="baterai_c_renang" value="{{ samapta_form.get('baterai_c_renang', '') }}">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="nilai_baterai_c" class="form-label">Nilai Baterai C</label>
+                        <input type="text" class="form-control" id="nilai_baterai_c" name="nilai_baterai_c" value="{{ samapta_form.get('nilai_baterai_c', '') }}">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label for="nilai_baterai_b" class="form-label">Nilai Baterai B</label>
+                  <input type="text" class="form-control" id="nilai_baterai_b" name="nilai_baterai_b" value="{{ samapta_form.get('nilai_baterai_b', '') }}">
+                </div>
+                <div class="col-md-6">
+                  <label for="nilai_total_samapta" class="form-label">Nilai Total Samapta</label>
+                  <input type="text" class="form-control" id="nilai_total_samapta" name="nilai_total_samapta" value="{{ samapta_form.get('nilai_total_samapta', '') }}">
+                </div>
+                <div class="col-12">
+                  <label for="keterangan_samapta" class="form-label">Keterangan</label>
+                  <textarea class="form-control" id="keterangan_samapta" name="keterangan" rows="4">{{ samapta_form.get('keterangan', '') }}</textarea>
+                </div>
+              </div>
+              <div class="mt-4 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary">{% if samapta_edit_item %}Update{% else %}Tambah{% endif %} Samapta</button>
+                {% if samapta_edit_item %}
+                  <a href="{{ url_for('edit_personil', personil_id=personil.id, tab='kesehatan_samapta') }}" class="btn btn-outline-secondary">Batal Edit</a>
+                {% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="col-xl-8">
+        <div class="card shadow-sm border-0">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h2 class="h5 mb-1">Riwayat Samapta 2 Tahun Terakhir</h2>
+                <p class="text-muted small mb-0">Data lama tetap disimpan di database, tetapi tampilan utama dibatasi ke 2 tahun terakhir agar workspace tetap ringkas.</p>
+              </div>
+              {% if hidden_samapta_count %}
+                <span class="badge text-bg-secondary">{{ hidden_samapta_count }} data lama disembunyikan</span>
+              {% endif %}
+            </div>
+            {% if recent_samapta_records %}
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Tes</th>
+                      <th>Hasil Mentah</th>
+                      <th>Nilai Manual</th>
+                      <th>Rekap</th>
+                      <th class="text-end">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for item in recent_samapta_records %}
+                    <tr>
+                      <td>
+                        <div class="fw-semibold">{{ item.periode_label }}</div>
+                        <div class="small text-muted">Tanggal: {{ item.tanggal_label }}</div>
+                        {% if item.keterangan %}
+                          <div class="text-muted small">{{ item.keterangan }}</div>
+                        {% endif %}
+                      </td>
+                      <td class="small">
+                        <div>A Lari: {{ item.baterai_a_lari or "-" }} {{ samapta_unit_labels['baterai_a_lari'] }}</div>
+                        <div>Pull Up: {{ item.baterai_b_pull_up or "-" }} {{ samapta_unit_labels['baterai_b_pull_up'] }}</div>
+                        <div>Push Up: {{ item.baterai_b_push_up or "-" }} {{ samapta_unit_labels['baterai_b_push_up'] }}</div>
+                        <div>Sit Up: {{ item.baterai_b_sit_up or "-" }} {{ samapta_unit_labels['baterai_b_sit_up'] }}</div>
+                        <div>Shuttle Run: {{ item.baterai_b_shuttle_run or "-" }} {{ samapta_unit_labels['baterai_b_shuttle_run'] }}</div>
+                        <div>Renang: {{ item.baterai_c_renang or "-" }} {{ samapta_unit_labels['baterai_c_renang'] }}</div>
+                      </td>
+                      <td class="small">
+                        <div>Nilai A: {{ item.nilai_baterai_a or "-" }}</div>
+                        <div>Nilai Pull Up: {{ item.nilai_pull_up or "-" }}</div>
+                        <div>Nilai Push Up: {{ item.nilai_push_up or "-" }}</div>
+                        <div>Nilai Sit Up: {{ item.nilai_sit_up or "-" }}</div>
+                        <div>Nilai Shuttle Run: {{ item.nilai_shuttle_run or "-" }}</div>
+                        <div>Nilai C: {{ item.nilai_baterai_c or "-" }}</div>
+                      </td>
+                      <td class="small">
+                        <div>Nilai B: {{ item.nilai_baterai_b or "-" }}</div>
+                        <div>Total: {{ item.nilai_total_samapta or "-" }}</div>
+                      </td>
+                      <td class="text-end">
+                        <a href="{{ url_for('edit_personil', personil_id=personil.id, tab='kesehatan_samapta', edit_item=item.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <form action="{{ url_for('delete_riwayat_samapta', personil_id=personil.id, item_id=item.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus riwayat samapta ini?');">
+                          <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                        </form>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="text-muted mb-0">Belum ada data samapta yang ditampilkan.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const typeSelect = document.getElementById("jenis_personil");
+    const militaryGroupSelect = document.getElementById("kelompok_militer");
+    const militaryRankSelect = document.getElementById("pangkat_militer");
+    const korpsSelect = document.getElementById("korps");
+    const satuanSelect = document.getElementById("satuan");
+    const jabatanInput = document.getElementById("jabatan");
+    const formasiSelect = document.getElementById("formasi_jabatan_id");
+    const formasiKorpsWarning = document.getElementById("formasi-korps-warning");
+    const asalLulusanSelect = document.getElementById("asal_lulusan");
+    const kedudukanDinasSelect = document.getElementById("kedudukan_dinas");
+    const statusPernikahanSelect = document.getElementById("status_pernikahan");
+    const golonganPnsInput = document.getElementById("golongan_pns");
+    if (!typeSelect) {
+      return;
+    }
+
+    function normalizedKorpsGroup(groupValue) {
+      if (groupValue === "PATI") {
+        return "Perwira";
+      }
+      return groupValue || "";
+    }
+
+    function syncRankOptions(rankSelect, groupValue) {
+      if (!rankSelect) {
+        return;
+      }
+
+      let hasSelectedVisibleOption = false;
+      Array.from(rankSelect.options).forEach((option, index) => {
+        if (index === 0) {
+          option.hidden = false;
+          option.disabled = false;
+          return;
+        }
+
+        const optionGroup = option.getAttribute("data-rank-group");
+        const isVisible = !groupValue || optionGroup === groupValue;
+        option.hidden = !isVisible;
+        option.disabled = !isVisible;
+        if (isVisible && option.selected) {
+          hasSelectedVisibleOption = true;
+        }
+      });
+
+      if (!hasSelectedVisibleOption) {
+        rankSelect.value = "";
+      }
+      if (window.refreshSearchableSelect) {
+        window.refreshSearchableSelect(rankSelect);
+      }
+    }
+
+    function syncKorpsOptions(selectField, groupValue) {
+      if (!selectField) {
+        return;
+      }
+
+      const normalizedGroup = normalizedKorpsGroup(groupValue);
+      let hasSelectedVisibleOption = false;
+      Array.from(selectField.options).forEach((option, index) => {
+        if (index === 0) {
+          option.hidden = false;
+          option.disabled = false;
+          return;
+        }
+
+        const optionGroup = option.getAttribute("data-korps-group") || "";
+        const isLegacy = option.getAttribute("data-korps-legacy") === "true";
+        const isVisible = isLegacy ? option.selected : (!normalizedGroup || optionGroup === normalizedGroup);
+        option.hidden = !isVisible;
+        option.disabled = !isVisible;
+        if (isVisible && option.selected) {
+          hasSelectedVisibleOption = true;
+        }
+      });
+
+      if (!hasSelectedVisibleOption) {
+        selectField.value = "";
+      }
+      if (window.refreshSearchableSelect) {
+        window.refreshSearchableSelect(selectField);
+      }
+    }
+
+    function normalizedFormasiGroup(groupValue) {
+      return groupValue || "";
+    }
+
+    function syncFormasiOptions(selectField, satuanValue) {
+      if (!selectField) {
+        return;
+      }
+
+      const currentType = typeSelect ? (typeSelect.value || "militer") : "militer";
+      const currentGroup = normalizedFormasiGroup(militaryGroupSelect ? militaryGroupSelect.value : "");
+      const currentGolongan = golonganPnsInput ? (golonganPnsInput.value || "").trim() : "";
+      let hasSelectedVisibleOption = false;
+      Array.from(selectField.options).forEach((option, index) => {
+        if (index === 0) {
+          option.hidden = false;
+          option.disabled = false;
+          return;
+        }
+
+        const optionSatuan = option.getAttribute("data-satuan") || "";
+        const optionJenisFormasi = option.getAttribute("data-jenis-formasi") || "";
+        const optionStrata = normalizedFormasiGroup(option.getAttribute("data-strata-jabatan") || "");
+        const optionGolongan = option.getAttribute("data-golongan-target") || "";
+        let isVisible = !satuanValue || optionSatuan === satuanValue;
+
+        if (isVisible) {
+          if (currentType === "militer") {
+            if (optionJenisFormasi && optionJenisFormasi !== "Militer") {
+              isVisible = false;
+            }
+            if (isVisible && currentGroup && optionStrata && optionStrata !== currentGroup) {
+              isVisible = false;
+            }
+          } else if (currentType === "pns") {
+            if (optionJenisFormasi && optionJenisFormasi !== "PNS") {
+              isVisible = false;
+            }
+            if (isVisible && currentGolongan && optionGolongan && optionGolongan !== currentGolongan) {
+              isVisible = false;
+            }
+          }
+        }
+
+        option.hidden = !isVisible;
+        option.disabled = !isVisible;
+        if (isVisible && option.selected) {
+          hasSelectedVisibleOption = true;
+        }
+      });
+
+      if (!hasSelectedVisibleOption) {
+        selectField.value = "";
+      }
+      if (window.refreshSearchableSelect) {
+        window.refreshSearchableSelect(selectField);
+      }
+    }
+
+    function syncSelectedJabatan() {
+      if (!jabatanInput || !formasiSelect) {
+        return;
+      }
+      const selectedOption = formasiSelect.options[formasiSelect.selectedIndex];
+      jabatanInput.value = selectedOption && formasiSelect.value ? selectedOption.text.split(" / ")[0].trim() : "";
+      syncFormasiKorpsWarning();
+    }
+
+    function syncFormasiKorpsWarning() {
+      if (!formasiKorpsWarning) {
+        return;
+      }
+
+      const currentType = typeSelect ? (typeSelect.value || "militer") : "militer";
+      const selectedOption = formasiSelect && formasiSelect.value ? formasiSelect.options[formasiSelect.selectedIndex] : null;
+      const personilKorps = korpsSelect ? (korpsSelect.value || "") : "";
+
+      if (currentType !== "militer" || !selectedOption || !personilKorps) {
+        formasiKorpsWarning.classList.add("d-none");
+        formasiKorpsWarning.textContent = "";
+        return;
+      }
+
+      const hasBS = (selectedOption.getAttribute("data-korps-target-has-bs") || "") === "true";
+      const targetValues = (selectedOption.getAttribute("data-korps-target-values") || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const targetDisplay = selectedOption.getAttribute("data-korps-target-display") || "-";
+
+      if (!targetValues.length || hasBS || targetValues.includes(personilKorps)) {
+        formasiKorpsWarning.classList.add("d-none");
+        formasiKorpsWarning.textContent = "";
+        return;
+      }
+
+      formasiKorpsWarning.textContent = `Korps personil tidak sesuai dengan Korps Target formasi jabatan (${targetDisplay}). Silakan periksa kembali. Data tetap dapat disimpan jika memang ada pertimbangan khusus.`;
+      formasiKorpsWarning.classList.remove("d-none");
+    }
+
+    function syncKedudukanBkoFields() {
+      const isBko = kedudukanDinasSelect && kedudukanDinasSelect.value === "BKO";
+      document.querySelectorAll(".kedudukan-bko-only").forEach((element) => {
+        element.classList.toggle("d-none", !isBko);
+        element.querySelectorAll("input, textarea, select").forEach((field) => {
+          if (field.name === "bko_satuan_asal" || field.name === "bko_tanggal_mulai" || field.name === "bko_tanggal_selesai") {
+            field.required = isBko;
+          }
+          if (!isBko && field.type !== "hidden") {
+            field.value = "";
+          }
+        });
+      });
+    }
+
+    function syncAkomodasiField() {
+      const isTd = statusPernikahanSelect && statusPernikahanSelect.value === "TD";
+      document.querySelectorAll(".status-pernikahan-td-only").forEach((element) => {
+        element.classList.toggle("d-none", !isTd);
+      });
+    }
+
+    function syncConditionalMilitaryFields(currentType) {
+      const currentGroup = militaryGroupSelect ? militaryGroupSelect.value : "";
+      document.querySelectorAll("[data-personil-strata]").forEach((element) => {
+        const allowedGroups = (element.getAttribute("data-personil-strata") || "")
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        const isVisible = currentType === "militer" && allowedGroups.includes(currentGroup);
+        element.classList.toggle("d-none", !isVisible);
+        element.querySelectorAll("input, select, textarea").forEach((field) => {
+          if (field.name === "asal_lulusan") {
+            field.required = isVisible;
+            if (!isVisible) {
+              field.value = "";
+            }
+          }
+        });
+      });
+    }
+
+    function syncPersonilTypeFields() {
+      const currentType = typeSelect.value || "militer";
+      document.querySelectorAll("[data-personil-type]").forEach((element) => {
+        const isMatch = element.getAttribute("data-personil-type") === currentType;
+        const allowedGroups = (element.getAttribute("data-personil-strata") || "")
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        const matchesGroup = !allowedGroups.length || (militaryGroupSelect && allowedGroups.includes(militaryGroupSelect.value));
+        element.classList.toggle("d-none", !isMatch || !matchesGroup);
+        element.querySelectorAll("input, select, textarea").forEach((field) => {
+          if (field.name === "nrp") {
+            field.required = isMatch;
+          } else if (field.name === "nip") {
+            field.required = isMatch;
+          } else if (field.name === "kelompok_militer" || field.name === "pangkat_militer" || field.name === "korps") {
+            field.required = isMatch;
+          } else if (field.name === "asal_lulusan") {
+            field.required = isMatch && matchesGroup;
+            if (!isMatch || !matchesGroup) {
+              field.value = "";
+            }
+          }
+        });
+      });
+
+      if (currentType === "militer") {
+        syncRankOptions(militaryRankSelect, militaryGroupSelect ? militaryGroupSelect.value : "");
+        syncKorpsOptions(korpsSelect, militaryGroupSelect ? militaryGroupSelect.value : "");
+        syncFormasiOptions(formasiSelect, satuanSelect ? satuanSelect.value : "");
+      } else {
+        if (korpsSelect) {
+          korpsSelect.value = "";
+        }
+        if (asalLulusanSelect) {
+          asalLulusanSelect.value = "";
+        }
+        syncFormasiOptions(formasiSelect, satuanSelect ? satuanSelect.value : "");
+      }
+      syncSelectedJabatan();
+      syncConditionalMilitaryFields(currentType);
+      syncKedudukanBkoFields();
+      syncAkomodasiField();
+    }
+
+    typeSelect.addEventListener("change", syncPersonilTypeFields);
+    if (militaryGroupSelect) {
+      militaryGroupSelect.addEventListener("change", function () {
+        syncRankOptions(militaryRankSelect, militaryGroupSelect.value);
+        syncKorpsOptions(korpsSelect, militaryGroupSelect.value);
+        syncFormasiOptions(formasiSelect, satuanSelect ? satuanSelect.value : "");
+        syncConditionalMilitaryFields(typeSelect.value || "militer");
+        syncSelectedJabatan();
+      });
+    }
+    if (militaryRankSelect) {
+      militaryRankSelect.addEventListener("change", function () {
+        syncFormasiOptions(formasiSelect, satuanSelect ? satuanSelect.value : "");
+        syncSelectedJabatan();
+      });
+    }
+    if (golonganPnsInput) {
+      golonganPnsInput.addEventListener("input", function () {
+        syncFormasiOptions(formasiSelect, satuanSelect ? satuanSelect.value : "");
+        syncSelectedJabatan();
+      });
+    }
+    if (satuanSelect) {
+      satuanSelect.addEventListener("change", function () {
+        syncFormasiOptions(formasiSelect, satuanSelect.value);
+        syncSelectedJabatan();
+      });
+    }
+    if (formasiSelect) {
+      formasiSelect.addEventListener("change", syncSelectedJabatan);
+    }
+    if (korpsSelect) {
+      korpsSelect.addEventListener("change", syncFormasiKorpsWarning);
+    }
+    if (kedudukanDinasSelect) {
+      kedudukanDinasSelect.addEventListener("change", syncKedudukanBkoFields);
+    }
+    if (statusPernikahanSelect) {
+      statusPernikahanSelect.addEventListener("change", syncAkomodasiField);
+    }
+    syncPersonilTypeFields();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Manajemen Operator dan Admin</h1>
+    <p class="text-muted mb-0">Super Admin mengatur operator pusat, admin satker, cakupan satuan, dan permission operasional dari satu halaman yang ringkas.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('user_create') }}" class="btn btn-primary">Tambah Akun</a>
+    <a href="{{ url_for('dashboard_super_admin') }}" class="btn btn-outline-primary">Dashboard Super Admin</a>
+    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Data Personil</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100 admin-summary-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Total Operator / Admin</div>
+        <div class="dashboard-stat-value">{{ admin_summary.total }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100 admin-summary-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Akses Penuh</div>
+        <div class="dashboard-stat-value">{{ admin_summary.penuh }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100 admin-summary-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Akses Terbatas</div>
+        <div class="dashboard-stat-value">{{ admin_summary.terbatas }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100 admin-summary-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Akun Aktif</div>
+        <div class="dashboard-stat-value">{{ admin_summary.aktif }}</div>
+        <div class="small text-muted mt-1">Nonaktif: {{ admin_summary.nonaktif }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card shadow-sm border-0 h-100 admin-summary-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Operator Pusat</div>
+        <div class="dashboard-stat-value">{{ admin_summary.operator_pusat }}</div>
+        <div class="small text-muted mt-1">Admin satker: {{ admin_summary.admin_satker }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Akun Operator / Admin</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Mode Akses</th>
+            <th>Satuan Diampu</th>
+            <th>Permission Aktif</th>
+            <th class="text-end">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in admin_accounts %}
+            {% set permission_set = user.permission_set %}
+            {% set permission_count = permission_set|length %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ user.username }}</div>
+                <div class="small text-muted">
+                  {% if user.personil %}
+                    {{ user.personil.nama }}{% if user.personil.satuan %} • {{ user.personil.satuan }}{% endif %}
+                  {% else %}
+                    Belum terhubung ke data personil
+                  {% endif %}
+                </div>
+              </td>
+              <td>
+                <span class="badge text-bg-light">{{ role_label(user.role) }}</span>
+              </td>
+              <td>
+                {% if user.is_active %}
+                  <span class="badge text-bg-success">Aktif</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Nonaktif</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if user.is_full_admin %}
+                  <span class="badge text-bg-dark">Akses Penuh</span>
+                  <div class="small text-muted mt-1">Akses seluruh Koarmada III</div>
+                {% else %}
+                  <span class="badge text-bg-primary">Akses Terbatas</span>
+                  <div class="small text-muted mt-1">Akses dibatasi satuan dan permission</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if user.is_full_admin %}
+                  <span class="badge text-bg-light">Semua Satuan</span>
+                {% elif user.allowed_satuan_links %}
+                  <div class="small text-muted mb-1">{{ user.allowed_satuan_links|length }} satuan</div>
+                  <div class="admin-chip-list">
+                    {% for link in user.allowed_satuan_links %}
+                      <span class="badge text-bg-light">{{ link.satuan.nama_satuan if link.satuan else '-' }}</span>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <span class="text-danger small">Belum diatur</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if user.is_full_admin %}
+                  <span class="badge text-bg-success">Semua Permission</span>
+                {% elif permission_count %}
+                  <div class="small text-muted mb-1">{{ permission_count }} permission aktif</div>
+                  <div class="admin-chip-list">
+                    {% for permission_key, permission_label in [
+                      ('view_personil', 'Lihat Personil'),
+                      ('add_personil', 'Tambah'),
+                      ('edit_personil', 'Edit'),
+                      ('delete_personil', 'Hapus'),
+                      ('manage_relations', 'Riwayat'),
+                      ('export_documents', 'Export'),
+                      ('view_dashboard', 'Dashboard'),
+                      ('manage_master_jabatan', 'Master Jabatan'),
+                      ('view_sij', 'Lihat SIJ'),
+                      ('create_sij', 'Buat SIJ'),
+                      ('process_sij', 'Proses SIJ'),
+                      ('approve_sij', 'Approval SIJ'),
+                      ('generate_sij_document', 'Dokumen SIJ')
+                    ] if permission_key in permission_set %}
+                      <span class="badge text-bg-info-subtle text-info-emphasis">{{ permission_label }}</span>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <span class="text-muted small">Belum ada permission</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                  <a href="{{ url_for('user_edit', user_id=user.id) }}" class="btn btn-sm btn-outline-primary">Atur Hak Akses</a>
+                  <form action="{{ url_for('user_toggle_active', user_id=user.id) }}" method="post" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-warning">{% if user.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}</button>
+                  </form>
+                  <form action="{{ url_for('user_delete', user_id=user.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus akun ini secara permanen? Tindakan ini tidak dapat dibatalkan.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">Belum ada akun operator atau admin yang terdaftar.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if other_accounts %}
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Akun Lain</h2>
+        <p class="text-muted mb-0 small">Tetap ditampilkan agar Super Admin bisa memantau akun `super_admin`, `pimpinan`, dan `user` tanpa mencampur pengaturan hak akses operator/admin.</p>
+      </div>
+      <span class="badge text-bg-light">{{ other_accounts|length }} akun</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Password</th>
+            <th>Personil Terkait</th>
+            <th class="text-end">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in other_accounts %}
+            <tr>
+              <td>{{ user.username }}</td>
+              <td><span class="badge text-bg-light">{{ role_label(user.role) }}</span></td>
+              <td>
+                {% if user.is_active %}
+                  <span class="badge text-bg-success">Aktif</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Nonaktif</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if user.role == 'user' and user.must_change_password %}
+                  <span class="badge text-bg-warning">Wajib ganti</span>
+                {% elif user.role == 'user' %}
+                  <span class="badge text-bg-success">Sudah diganti</span>
+                {% else %}
+                  <span class="text-muted small">-</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if user.personil %}
+                  {{ user.personil.nama }}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                  <a href="{{ url_for('user_edit', user_id=user.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                  {% if user.role == 'user' %}
+                  <form action="{{ url_for('user_reset_password', user_id=user.id) }}" method="post" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Reset ke Tgl Lahir</button>
+                  </form>
+                  {% endif %}
+                  <form action="{{ url_for('user_delete', user_id=user.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus akun ini secara permanen? Tindakan ini tidak dapat dibatalkan.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="alert alert-info mt-4 mb-0">
+  Akun role user dibuat dari data personil: login ID memakai NRP/NIP dan reset password memakai tanggal lahir format <strong>DDMMYYYY</strong>. Reset default bebas untuk operator/admin sengaja tidak disediakan dari tabel agar lebih aman.
+</div>
+{% endblock %}

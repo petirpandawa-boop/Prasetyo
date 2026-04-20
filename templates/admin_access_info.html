@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-8 col-lg-9">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4 p-lg-5">
+        <h1 class="h3 mb-2">Akses Operator / Admin Belum Lengkap</h1>
+        <p class="text-muted mb-4">Akun operator/admin berhasil login, tetapi belum memiliki permission minimum atau landing page operasional yang bisa dibuka dengan aman.</p>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Status Akun</div>
+              <div class="info-value">Aktif</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Satuan Tanggung Jawab</div>
+              <div class="info-value">
+                {% if allowed_satuan_names %}
+                  {{ allowed_satuan_names|join(', ') }}
+                {% else %}
+                  Belum diatur
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert alert-warning mb-4">
+          Super Admin perlu melengkapi permission operasional atau assignment satuan untuk akun operator/admin ini. Setelah itu, login akan diarahkan otomatis ke halaman yang sesuai.
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          {% if has_admin_permission('view_personil') %}
+            <a href="{{ url_for('index') }}" class="btn btn-primary">Buka Daftar Personil</a>
+          {% endif %}
+          {% if has_any_admin_permission('view_sij', 'process_sij', 'approve_sij', 'generate_sij_document') %}
+            <a href="{{ url_for('sij_admin_index') }}" class="btn btn-outline-primary">Buka Pengajuan SIJ</a>
+          {% endif %}
+          {% if has_admin_permission('manage_master_jabatan') %}
+            <a href="{{ url_for('master_jabatan_index') }}" class="btn btn-outline-secondary">Buka Master Jabatan</a>
+          {% endif %}
+          <form method="post" action="{{ url_for('logout') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-danger">Logout</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

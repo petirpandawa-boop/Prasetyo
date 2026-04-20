@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Data Personel</h1>
+    <p class="text-muted mb-0">Filter lanjutan personel untuk kebutuhan sidang dan analisa penempatan.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('pimpinan_personel_export', export_format='csv', q=filter_data.q or None, jenis_personil=filter_data.jenis_personil or None, satuan=filter_data.satuan or None, strata=filter_data.strata or None, pangkat=filter_data.pangkat or None, korps=filter_data.korps or None, jabatan=filter_data.jabatan or None, kedudukan_dinas=filter_data.kedudukan_dinas or None, status_kehadiran=filter_data.status_kehadiran or None, status_penugasan=filter_data.status_penugasan or None, lama_penempatan_mode=filter_data.lama_penempatan_mode or None, lama_penempatan_min=filter_data.lama_penempatan_min or None, lama_penempatan_max=filter_data.lama_penempatan_max or None) }}" class="btn btn-outline-success">Export CSV</a>
+    <a href="{{ url_for('pimpinan_personel_export', export_format='xlsx', q=filter_data.q or None, jenis_personil=filter_data.jenis_personil or None, satuan=filter_data.satuan or None, strata=filter_data.strata or None, pangkat=filter_data.pangkat or None, korps=filter_data.korps or None, jabatan=filter_data.jabatan or None, kedudukan_dinas=filter_data.kedudukan_dinas or None, status_kehadiran=filter_data.status_kehadiran or None, status_penugasan=filter_data.status_penugasan or None, lama_penempatan_mode=filter_data.lama_penempatan_mode or None, lama_penempatan_min=filter_data.lama_penempatan_min or None, lama_penempatan_max=filter_data.lama_penempatan_max or None) }}" class="btn btn-outline-success">Export Excel</a>
+    <a href="{{ url_for('pimpinan_personel_export', export_format='pdf', q=filter_data.q or None, jenis_personil=filter_data.jenis_personil or None, satuan=filter_data.satuan or None, strata=filter_data.strata or None, pangkat=filter_data.pangkat or None, korps=filter_data.korps or None, jabatan=filter_data.jabatan or None, kedudukan_dinas=filter_data.kedudukan_dinas or None, status_kehadiran=filter_data.status_kehadiran or None, status_penugasan=filter_data.status_penugasan or None, lama_penempatan_mode=filter_data.lama_penempatan_mode or None, lama_penempatan_min=filter_data.lama_penempatan_min or None, lama_penempatan_max=filter_data.lama_penempatan_max or None) }}" class="btn btn-outline-danger">Export PDF</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-3">
+      <div class="col-lg-4">
+        <label class="form-label" for="q">Pencarian</label>
+        <input type="text" id="q" name="q" class="form-control" placeholder="Nama, NRP, NIP, jabatan, atau satuan" value="{{ filter_data.q }}">
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="jenis_personil">Jenis Personel</label>
+        <select class="form-select" id="jenis_personil" name="jenis_personil">
+          <option value="">Semua</option>
+          <option value="militer" {% if filter_data.jenis_personil == 'militer' %}selected{% endif %}>Militer</option>
+          <option value="pns" {% if filter_data.jenis_personil == 'pns' %}selected{% endif %}>PNS</option>
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="satuan">Satuan</label>
+        <select class="form-select" id="satuan" name="satuan">
+          <option value="">Semua</option>
+          {% for value, label in satuan_options %}
+            <option value="{{ value }}" {% if filter_data.satuan == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="strata">Strata</label>
+        <select class="form-select" id="strata" name="strata">
+          <option value="">Semua</option>
+          {% for value, label in strata_choices %}
+            <option value="{{ value }}" {% if filter_data.strata == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="pangkat">Pangkat</label>
+        <select class="form-select" id="pangkat" name="pangkat">
+          <option value="">Semua</option>
+          {% for value, label in pangkat_choices %}
+            <option value="{{ value }}" {% if filter_data.pangkat == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="korps">Korps</label>
+        <select class="form-select" id="korps" name="korps">
+          <option value="">Semua</option>
+          {% for item in korps_options %}
+            <option value="{{ item.value }}" {% if filter_data.korps == item.value %}selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-4">
+        <label class="form-label" for="jabatan">Jabatan</label>
+        <input type="text" id="jabatan" name="jabatan" class="form-control" placeholder="Cari jabatan aktif" value="{{ filter_data.jabatan }}">
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="kedudukan_dinas">Definitif / BKO</label>
+        <select class="form-select" id="kedudukan_dinas" name="kedudukan_dinas">
+          <option value="">Semua</option>
+          <option value="Definitif" {% if filter_data.kedudukan_dinas == 'Definitif' %}selected{% endif %}>Definitif</option>
+          <option value="BKO" {% if filter_data.kedudukan_dinas == 'BKO' %}selected{% endif %}>BKO</option>
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="status_kehadiran">Sakit / Izin / Cuti</label>
+        <select class="form-select" id="status_kehadiran" name="status_kehadiran">
+          <option value="">Semua</option>
+          <option value="Sakit" {% if filter_data.status_kehadiran == 'Sakit' %}selected{% endif %}>Sakit</option>
+          <option value="Izin" {% if filter_data.status_kehadiran == 'Izin' %}selected{% endif %}>Izin</option>
+          <option value="Cuti" {% if filter_data.status_kehadiran == 'Cuti' %}selected{% endif %}>Cuti</option>
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="status_penugasan">Penugasan Aktif</label>
+        <select class="form-select" id="status_penugasan" name="status_penugasan">
+          <option value="">Semua</option>
+          <option value="BKO Keluar" {% if filter_data.status_penugasan == 'BKO Keluar' %}selected{% endif %}>BKO Keluar</option>
+          <option value="BKO Masuk" {% if filter_data.status_penugasan == 'BKO Masuk' %}selected{% endif %}>BKO Masuk</option>
+          <option value="Pendidikan" {% if filter_data.status_penugasan == 'Pendidikan' %}selected{% endif %}>Pendidikan</option>
+          <option value="Tugas Operasi Luar Pangkalan" {% if filter_data.status_penugasan == 'Tugas Operasi Luar Pangkalan' %}selected{% endif %}>Tugas Operasi</option>
+        </select>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label" for="lama_penempatan_mode">Lama Penempatan</label>
+        <select class="form-select" id="lama_penempatan_mode" name="lama_penempatan_mode">
+          {% for value, label in lama_penempatan_modes %}
+            <option value="{{ value }}" {% if filter_data.lama_penempatan_mode == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-1">
+        <label class="form-label" for="lama_penempatan_min">X</label>
+        <input type="number" min="0" class="form-control" id="lama_penempatan_min" name="lama_penempatan_min" value="{{ filter_data.lama_penempatan_min }}">
+      </div>
+      <div class="col-lg-1">
+        <label class="form-label" for="lama_penempatan_max">Y</label>
+        <input type="number" min="0" class="form-control" id="lama_penempatan_max" name="lama_penempatan_max" value="{{ filter_data.lama_penempatan_max }}">
+      </div>
+      <div class="col-lg-2 d-grid">
+        <label class="form-label">&nbsp;</label>
+        <button type="submit" class="btn btn-primary">Terapkan</button>
+      </div>
+      <div class="col-lg-2 d-grid">
+        <label class="form-label">&nbsp;</label>
+        <a href="{{ url_for('pimpinan_personel_index') }}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body border-bottom">
+    <div class="small text-muted">Total hasil filter</div>
+    <div class="h5 mb-0">{{ rows|length }} personel</div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Nama</th>
+          <th>Jenis</th>
+          <th>NRP / NIP</th>
+          <th>Pangkat</th>
+          <th>Korps</th>
+          <th>Jabatan</th>
+          <th>Satuan</th>
+          <th>Lama Penempatan</th>
+          <th>Status Saat Ini</th>
+          <th class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in rows %}
+        <tr>
+          <td class="fw-semibold">{{ item.nama }}</td>
+          <td>{{ 'PNS' if item.is_pns else 'Militer' }}</td>
+          <td>{{ item.primary_identifier }}</td>
+          <td>{{ item.pangkat_aktif }}</td>
+          <td>{{ item.korps or '-' }}</td>
+          <td>{{ item.jabatan_aktif }}</td>
+          <td>{{ item.satuan or '-' }}</td>
+          <td>{{ item.lama_jabatan }}</td>
+          <td>
+            <span class="badge text-bg-{{ item.pimpinan_status_variant or 'secondary' }}">{{ item.pimpinan_status_label or '-' }}</span>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('detail_personil', personil_id=item.id) }}" class="btn btn-sm btn-outline-secondary">Detail</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center py-4 text-muted">Belum ada personel yang cocok dengan filter saat ini.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

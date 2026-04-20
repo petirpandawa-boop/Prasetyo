@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-muted mb-0">Ringkasan operasional satuan untuk formasi jabatan, kekuatan personel, dan kondisi aktual sesuai cakupan admin.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Daftar Personil</a>
+    <a href="{{ url_for('tambah_personil') }}" class="btn btn-primary">Tambah Personil</a>
+    <form method="post" action="{{ url_for('logout') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary">Logout</button></form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100 dashboard-stat-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Total Personil</div>
+        <div class="dashboard-stat-value">{{ total_personil }}</div>
+        <p class="text-muted small mb-0">Jumlah personil dalam cakupan dashboard ini.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100 dashboard-stat-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">SIJ Menunggu Review</div>
+        <div class="dashboard-stat-value">{{ sij_pending_count }}</div>
+        <p class="text-muted small mb-0">
+          {% if has_any_admin_permission('view_sij', 'process_sij', 'approve_sij') %}
+            Pengajuan Surat Izin Jalan dengan status Diajukan yang perlu ditangani admin.
+          {% else %}
+            Akses modul SIJ belum diberikan kepada akun ini.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Akses Cepat</h2>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Lihat Data Personil</a>
+          {% if has_any_admin_permission('view_sij', 'process_sij', 'approve_sij', 'generate_sij_document') %}
+            <a href="{{ url_for('sij_admin_index', status='Diajukan') }}" class="btn btn-outline-warning">Review Pengajuan SIJ</a>
+          {% endif %}
+          <a href="{{ url_for('export_personil', export_format='xlsx') }}" class="btn btn-outline-success">Export Excel</a>
+          <a href="{{ url_for('export_personil', export_format='pdf') }}" class="btn btn-outline-danger">Export PDF</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Blok Formasi Jabatan</h2>
+        <p class="text-muted small mb-0">Persentase keterisian dan kekosongan formasi Perwira, Bintara, dan Tamtama dalam cakupan admin.</p>
+      </div>
+      <span class="badge text-bg-light">Total formasi aktif: {{ operational_dashboard.formasi["total_formasi"] }}</span>
+    </div>
+    <div class="row g-3">
+      {% for item in operational_dashboard.formasi["items"] %}
+      <div class="col-lg-4">
+        <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h3 class="h6 mb-0">{{ item.strata_label }}</h3>
+            <span class="badge text-bg-secondary">Total {{ item.total }}</span>
+          </div>
+          <div class="mb-3">
+            <div class="small text-muted">Jabatan {{ item.strata_label }} Terisi</div>
+            <div class="fw-semibold">{{ "%.1f"|format(item.persen_terisi) }}%</div>
+            <div class="progress" role="progressbar" aria-label="Terisi {{ item.strata_label }}" aria-valuenow="{{ item.persen_terisi }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar bg-success" style="width: {{ item.persen_terisi }}%"></div>
+            </div>
+            <div class="small text-muted mt-1">{{ item.terisi }} formasi terisi</div>
+          </div>
+          <div>
+            <div class="small text-muted">Jabatan {{ item.strata_label }} Kosong</div>
+            <div class="fw-semibold">{{ "%.1f"|format(item.persen_kosong) }}%</div>
+            <div class="progress" role="progressbar" aria-label="Kosong {{ item.strata_label }}" aria-valuenow="{{ item.persen_kosong }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar bg-warning" style="width: {{ item.persen_kosong }}%"></div>
+            </div>
+            <div class="small text-muted mt-1">
+              {% if item.has_data %}
+                {{ item.kosong }} formasi kosong
+              {% else %}
+                Belum ada formasi
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Blok Kekuatan Personel</h2>
+        <div class="row g-3">
+          {% for label in ['Perwira', 'Bintara', 'Tamtama'] %}
+          <div class="col-12">
+            <div class="border rounded-3 p-3 bg-light-subtle d-flex justify-content-between align-items-center">
+              <div class="small text-muted">{{ label }}</div>
+              <div class="h4 mb-0">{{ operational_dashboard.kekuatan_personel[label] }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Blok Kondisi Aktual</h2>
+        <div class="row g-3">
+          {% for label in ['Sakit', 'Izin', 'Cuti'] %}
+          <div class="col-md-4">
+            <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+              <div class="small text-muted">{{ label }}</div>
+              <div class="h4 mb-0">{{ operational_dashboard.status_kehadiran[label] }}</div>
+            </div>
+          </div>
+          {% endfor %}
+          {% for label in ['BKO Keluar', 'Pendidikan', 'Tugas Operasi Luar Pangkalan'] %}
+          <div class="col-md-4">
+            <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+              <div class="small text-muted">{{ label }}</div>
+              <div class="h4 mb-0">{{ operational_dashboard.status_penugasan[label] }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="text-muted small mb-0 mt-3">Nilai di atas hanya menghitung data aktif dan aman menampilkan 0 jika data belum tersedia atau belum lengkap.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

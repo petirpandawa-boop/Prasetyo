@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title or "Database Personil" }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+  </head>
+  <body class="bg-light app-body {% if request.endpoint == 'login' %}login-page-body{% else %}app-page-body{% endif %}">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+      <div class="container">
+        <a class="navbar-brand fw-semibold app-brand" href="{{ dashboard_url }}">
+          <img
+            src="{{ url_for('static', filename='img/logo-koarmada3.png') }}"
+            alt="Logo Koarmada III"
+            class="app-brand-logo"
+            onerror="this.style.display='none';"
+          >
+          <span class="app-brand-text">Database Personil Koarmada III</span>
+        </a>
+        <div class="d-flex align-items-center gap-2 text-white flex-wrap justify-content-end">
+          {% if is_logged_in %}
+            {% if is_super_admin %}
+              <a href="{{ url_for('dashboard_super_admin') }}" class="btn btn-sm btn-outline-light">Dashboard</a>
+              <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-light">Data Personil</a>
+              <a href="{{ url_for('sij_admin_index') }}" class="btn btn-sm btn-outline-light">Pengajuan SIJ{% if sij_pending_count %} ({{ sij_pending_count }}){% endif %}</a>
+              <a href="{{ url_for('user_account_index') }}" class="btn btn-sm btn-outline-light">Manajemen User</a>
+              <a href="{{ url_for('login_history_index') }}" class="btn btn-sm btn-outline-light">Log Login</a>
+              <a href="{{ url_for('backup_data_index') }}" class="btn btn-sm btn-outline-light">Backup Data</a>
+              <a href="{{ url_for('status_kehadiran_index') }}" class="btn btn-sm btn-outline-light">Sakit / Izin / Cuti</a>
+              <a href="{{ url_for('penugasan_khusus_index') }}" class="btn btn-sm btn-outline-light">Penugasan Khusus</a>
+              <a href="{{ url_for('master_korps_index') }}" class="btn btn-sm btn-outline-light">Master Korps</a>
+              <a href="{{ url_for('master_satuan_index') }}" class="btn btn-sm btn-outline-light">Master Satuan</a>
+              <a href="{{ url_for('master_jabatan_index') }}" class="btn btn-sm btn-outline-light">Master Formasi</a>
+              <a href="{{ url_for('user_index') }}" class="btn btn-sm btn-light">Operator &amp; Admin</a>
+            {% elif is_admin and not is_super_admin %}
+              <a href="{{ url_for('dashboard_admin') }}" class="btn btn-sm btn-outline-light">Dashboard</a>
+              <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-light">Data Personil</a>
+              <a href="{{ url_for('user_account_index') }}" class="btn btn-sm btn-outline-light">Manajemen User</a>
+              {% if can_manage_status_kehadiran() %}
+                <a href="{{ url_for('status_kehadiran_index') }}" class="btn btn-sm btn-outline-light">Sakit / Izin / Cuti</a>
+              {% endif %}
+              {% if is_operator_disminpers %}
+                <a href="{{ url_for('penugasan_khusus_index') }}" class="btn btn-sm btn-outline-light">Penugasan Khusus</a>
+              {% endif %}
+              {% if can_manage_status_khusus_personel() %}
+                <a href="{{ url_for('status_khusus_personel_index') }}" class="btn btn-sm btn-outline-light">Status Khusus</a>
+              {% endif %}
+              {% if can_manage_backup_data() %}
+                <a href="{{ url_for('backup_data_index') }}" class="btn btn-sm btn-outline-light">Backup Data</a>
+              {% endif %}
+              {% if has_any_admin_permission('view_sij', 'process_sij', 'approve_sij', 'generate_sij_document') %}
+                <a href="{{ url_for('sij_admin_index') }}" class="btn btn-sm btn-outline-light">Pengajuan SIJ{% if sij_pending_count %} ({{ sij_pending_count }}){% endif %}</a>
+              {% endif %}
+              {% if has_admin_permission('manage_master_jabatan') %}
+                <a href="{{ url_for('master_jabatan_index') }}" class="btn btn-sm btn-outline-light">Master Formasi</a>
+              {% endif %}
+            {% elif is_pimpinan %}
+              <a href="{{ url_for('dashboard_pimpinan') }}" class="btn btn-sm btn-outline-light">Dashboard Pimpinan</a>
+              <a href="{{ url_for('pimpinan_jabatan_kosong') }}" class="btn btn-sm btn-outline-light">Jabatan Kosong</a>
+              <a href="{{ url_for('pimpinan_personel_index') }}" class="btn btn-sm btn-outline-light">Data Personel</a>
+              <a href="{{ url_for('pimpinan_kandidat_penempatan') }}" class="btn btn-sm btn-outline-light">Kandidat Penempatan</a>
+            {% elif is_user_role %}
+              <a href="{{ url_for('dashboard_user') }}" class="btn btn-sm btn-outline-light">Dashboard</a>
+              <a href="{{ url_for('my_profile') }}" class="btn btn-sm btn-light">Detail Saya</a>
+              <a href="{{ url_for('sij_my_index') }}" class="btn btn-sm btn-outline-light">Pengajuan Saya{% if sij_my_pending_count %} ({{ sij_my_pending_count }}){% endif %}</a>
+              <a href="{{ url_for('sij_create') }}" class="btn btn-sm btn-light">Buat SIJ</a>
+            {% endif %}
+            <span class="small">Login sebagai <strong>{{ display_username }}</strong></span>
+            <form method="post" action="{{ url_for('logout') }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-light">Logout</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-sm btn-outline-light">Login</a>
+          {% endif %}
+        </div>
+      </div>
+    </nav>
+
+    <main class="container py-4 app-main-shell {% if request.endpoint != 'login' %}app-watermark-shell{% endif %}">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            {% set bs_category = {'error': 'danger', 'danger': 'danger', 'success': 'success', 'warning': 'warning', 'info': 'info'}.get(category, 'secondary') %}
+            <div class="alert alert-{{ bs_category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      (function () {
+        function normalizeSearchText(value) {
+          return (value || "")
+            .toString()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim();
+        }
+
+        function getSearchableOptionCount(select) {
+          return Array.from(select.options).filter((option, index) => index > 0 && (option.textContent || "").trim()).length;
+        }
+
+        function getVisibleSelectableOptions(select) {
+          return Array.from(select.options).filter((option, index) => {
+            if (index === 0) {
+              return false;
+            }
+            if (option.hidden || option.disabled) {
+              return false;
+            }
+            return !!normalizeSearchText(option.textContent);
+          });
+        }
+
+        function buildSearchableMenu(select, shell, query) {
+          const menu = shell.querySelector(".searchable-select-menu");
+          if (!menu) {
+            return;
+          }
+          const normalizedQuery = normalizeSearchText(query);
+          const options = getVisibleSelectableOptions(select).filter((option) => {
+            return !normalizedQuery || normalizeSearchText(option.textContent).includes(normalizedQuery);
+          });
+
+          menu.innerHTML = "";
+          if (!options.length) {
+            const emptyState = document.createElement("div");
+            emptyState.className = "searchable-select-empty";
+            emptyState.textContent = "Tidak ada opsi yang cocok.";
+            menu.appendChild(emptyState);
+            return;
+          }
+
+          options.forEach((option) => {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "searchable-select-option";
+            if (option.selected) {
+              item.classList.add("is-active");
+            }
+            item.textContent = option.textContent;
+            item.dataset.optionValue = option.value;
+            item.addEventListener("mousedown", function (event) {
+              event.preventDefault();
+              select.value = option.value;
+              select.dispatchEvent(new Event("change", { bubbles: true }));
+              syncSearchableSelect(select);
+              hideSearchableMenu(select);
+            });
+            menu.appendChild(item);
+          });
+        }
+
+        function getSearchableShell(select) {
+          return document.querySelector('[data-searchable-select-id="' + select.id + '"]');
+        }
+
+        function showSearchableMenu(select) {
+          const shell = getSearchableShell(select);
+          if (!shell) {
+            return;
+          }
+          const menu = shell.querySelector(".searchable-select-menu");
+          if (!menu) {
+            return;
+          }
+          menu.classList.add("show");
+        }
+
+        function hideSearchableMenu(select) {
+          const shell = getSearchableShell(select);
+          if (!shell) {
+            return;
+          }
+          const menu = shell.querySelector(".searchable-select-menu");
+          if (!menu) {
+            return;
+          }
+          menu.classList.remove("show");
+        }
+
+        function getCurrentSelectedLabel(select) {
+          const selectedOption = select.options[select.selectedIndex];
+          if (!selectedOption || !selectedOption.value) {
+            return "";
+          }
+          return selectedOption.textContent || "";
+        }
+
+        function syncSearchableSelect(select) {
+          const shell = getSearchableShell(select);
+          if (!shell) {
+            return;
+          }
+          const input = shell.querySelector(".searchable-select-input");
+          if (!input) {
+            return;
+          }
+          input.value = getCurrentSelectedLabel(select);
+          buildSearchableMenu(select, shell, input.value);
+        }
+
+        function tryCommitSearchableValue(select) {
+          const shell = getSearchableShell(select);
+          if (!shell) {
+            return;
+          }
+          const input = shell.querySelector(".searchable-select-input");
+          if (!input) {
+            return;
+          }
+          const query = normalizeSearchText(input.value);
+          if (!query) {
+            syncSearchableSelect(select);
+            return;
+          }
+
+          const exactMatch = getVisibleSelectableOptions(select).find((option) => normalizeSearchText(option.textContent) === query);
+          if (exactMatch) {
+            select.value = exactMatch.value;
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          syncSearchableSelect(select);
+        }
+
+        function enhanceSearchableSelects(root) {
+          (root || document).querySelectorAll("select.form-select:not([multiple])").forEach((select) => {
+            if (!select.id || select.dataset.searchEnhanced === "true") {
+              return;
+            }
+            if (getSearchableOptionCount(select) <= 5) {
+              return;
+            }
+
+            const shell = document.createElement("div");
+            shell.className = "searchable-select-shell";
+            shell.dataset.searchableSelectId = select.id;
+
+            const filterInput = document.createElement("input");
+            filterInput.type = "search";
+            filterInput.className = "form-control searchable-select-input";
+            filterInput.placeholder = select.dataset.searchPlaceholder || "Ketik untuk mencari...";
+            filterInput.autocomplete = "off";
+
+            const toggle = document.createElement("span");
+            toggle.className = "searchable-select-toggle";
+            toggle.innerHTML = "&#9662;";
+
+            const menu = document.createElement("div");
+            menu.className = "searchable-select-menu";
+
+            const parent = select.parentNode;
+            parent.insertBefore(shell, select);
+            shell.appendChild(filterInput);
+            shell.appendChild(toggle);
+            shell.appendChild(menu);
+            shell.appendChild(select);
+
+            select.classList.add("searchable-native-select");
+
+            filterInput.addEventListener("input", function () {
+              buildSearchableMenu(select, shell, filterInput.value);
+              showSearchableMenu(select);
+            });
+
+            filterInput.addEventListener("focus", function () {
+              buildSearchableMenu(select, shell, "");
+              showSearchableMenu(select);
+            });
+
+            filterInput.addEventListener("keydown", function (event) {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                tryCommitSearchableValue(select);
+                hideSearchableMenu(select);
+              }
+              if (event.key === "Escape") {
+                syncSearchableSelect(select);
+                hideSearchableMenu(select);
+              }
+            });
+
+            filterInput.addEventListener("blur", function () {
+              window.setTimeout(function () {
+                tryCommitSearchableValue(select);
+                hideSearchableMenu(select);
+              }, 120);
+            });
+
+            select.addEventListener("change", function () {
+              syncSearchableSelect(select);
+            });
+
+            select.dataset.searchEnhanced = "true";
+            syncSearchableSelect(select);
+          });
+        }
+
+        function enhanceSearchableChecklists(root) {
+          (root || document).querySelectorAll("[data-searchable-checklist]").forEach((container) => {
+            if (container.dataset.checklistEnhanced === "true") {
+              return;
+            }
+
+            const items = Array.from(container.querySelectorAll(".admin-check-card"));
+            if (items.length <= 5) {
+              return;
+            }
+
+            const shell = document.createElement("div");
+            shell.className = "searchable-checklist-shell";
+            const filterInput = document.createElement("input");
+            filterInput.type = "search";
+            filterInput.className = "form-control searchable-filter-input";
+            filterInput.placeholder = container.dataset.searchPlaceholder || "Cari pilihan...";
+            filterInput.autocomplete = "off";
+
+            const emptyState = document.createElement("div");
+            emptyState.className = "searchable-checklist-empty";
+            emptyState.textContent = "Tidak ada pilihan yang cocok dengan kata kunci tersebut.";
+
+            container.parentNode.insertBefore(shell, container);
+            shell.appendChild(filterInput);
+            shell.appendChild(container);
+            shell.appendChild(emptyState);
+
+            const applyFilter = function () {
+              const query = normalizeSearchText(filterInput.value);
+              let visibleCount = 0;
+              items.forEach((item) => {
+                const isVisible = !query || normalizeSearchText(item.textContent).includes(query);
+                item.classList.toggle("d-none", !isVisible);
+                if (isVisible) {
+                  visibleCount += 1;
+                }
+              });
+              emptyState.style.display = visibleCount ? "none" : "block";
+            };
+
+            filterInput.addEventListener("input", applyFilter);
+            container.dataset.checklistEnhanced = "true";
+            applyFilter();
+          });
+        }
+
+        window.refreshSearchableSelect = function (select) {
+          if (!select) {
+            return;
+          }
+          syncSearchableSelect(select);
+        };
+
+        document.addEventListener("click", function (event) {
+          document.querySelectorAll(".searchable-select-shell").forEach((shell) => {
+            if (!shell.contains(event.target)) {
+              const select = shell.querySelector("select.form-select");
+              if (select) {
+                syncSearchableSelect(select);
+                hideSearchableMenu(select);
+              }
+            }
+          });
+        };
+
+        window.addEventListener("load", function () {
+          enhanceSearchableSelects(document);
+          enhanceSearchableChecklists(document);
+        });
+      })();
+    </script>
+    <script>
+      document.addEventListener("submit", function (event) {
+        const form = event.target;
+        if (!form || form.tagName !== "FORM" || (form.method || "get").toLowerCase() !== "post") {
+          return;
+        }
+        if (form.querySelector("input[name='csrf_token']")) {
+          return;
+        }
+        const tokenElement = document.querySelector("meta[name='csrf-token']");
+        if (!tokenElement || !tokenElement.content) {
+          return;
+        }
+        const field = document.createElement("input");
+        field.type = "hidden";
+        field.name = "csrf_token";
+        field.value = tokenElement.content;
+        form.appendChild(field);
+      }, true);
+    </script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

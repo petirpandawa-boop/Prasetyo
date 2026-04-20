@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-muted mb-0">Fokus pada pengendalian personel, keterisian formasi jabatan, status kehadiran aktif, dan penugasan aktif untuk operator pusat.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Daftar Personil</a>
+    <a href="{{ url_for('tambah_personil') }}" class="btn btn-primary">Tambah Personil</a>
+    <form method="post" action="{{ url_for('logout') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary">Logout</button></form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100 dashboard-stat-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Total Personil</div>
+        <div class="dashboard-stat-value">{{ total_personil }}</div>
+        <p class="text-muted small mb-0">Jumlah personil yang saat ini masuk dalam cakupan dashboard ini.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100 dashboard-stat-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">Formasi Aktif Terpetakan</div>
+        <div class="dashboard-stat-value">{{ personnel_dashboard.formasi["classified_total"] }}</div>
+        <p class="text-muted small mb-0">
+          {% if personnel_dashboard.formasi["unclassified_total"] %}
+            {{ personnel_dashboard.formasi["unclassified_total"] }} formasi aktif lain belum bisa dipetakan ke strata dan tidak dihitung ke persentase.
+          {% else %}
+            Seluruh formasi aktif yang terbaca pada dashboard ini sudah ikut dihitung.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100 dashboard-stat-card">
+      <div class="card-body">
+        <div class="dashboard-stat-label">SIJ Menunggu Review</div>
+        <div class="dashboard-stat-value">{{ sij_pending_count }}</div>
+        <p class="text-muted small mb-0">Jumlah pengajuan Surat Izin Jalan dengan status Diajukan.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Blok Formasi Jabatan</h2>
+        <p class="text-muted small mb-0">Persentase keterisian dan kekosongan formasi Perwira, Bintara, dan Tamtama.</p>
+      </div>
+      <span class="badge text-bg-light">Total formasi aktif: {{ personnel_dashboard.formasi["total_formasi"] }}</span>
+    </div>
+    <div class="row g-3">
+      {% for item in personnel_dashboard.formasi["items"] %}
+      <div class="col-lg-4">
+        <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h3 class="h6 mb-0">{{ item.strata_label }}</h3>
+            <span class="badge text-bg-secondary">Total {{ item.total }}</span>
+          </div>
+          <div class="mb-3">
+            <div class="small text-muted">Jabatan {{ item.strata_label }} Terisi</div>
+            <div class="fw-semibold">{{ "%.1f"|format(item.persen_terisi) }}%</div>
+            <div class="progress" role="progressbar" aria-label="Terisi {{ item.strata_label }}" aria-valuenow="{{ item.persen_terisi }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar bg-success" style="width: {{ item.persen_terisi }}%"></div>
+            </div>
+            <div class="small text-muted mt-1">{{ item.terisi }} formasi terisi</div>
+          </div>
+          <div>
+            <div class="small text-muted">Jabatan {{ item.strata_label }} Kosong</div>
+            <div class="fw-semibold">{{ "%.1f"|format(item.persen_kosong) }}%</div>
+            <div class="progress" role="progressbar" aria-label="Kosong {{ item.strata_label }}" aria-valuenow="{{ item.persen_kosong }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar bg-warning" style="width: {{ item.persen_kosong }}%"></div>
+            </div>
+            <div class="small text-muted mt-1">
+              {% if item.has_data %}
+                {{ item.kosong }} formasi kosong
+              {% else %}
+                Belum ada formasi yang bisa dihitung
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Distribusi Personel per Operator / Penanggung Jawab</h2>
+        <p class="text-muted small mb-0">Ringkasan cakupan satuan dan kekuatan personel per kelompok operator atau penanggung jawab, tanpa menampilkan seluruh satuan satu per satu.</p>
+      </div>
+      <span class="badge text-bg-light">Kelompok operator: {{ personnel_dashboard.distribusi_admin["rows"]|length }}</span>
+    </div>
+
+    {% if personnel_dashboard.distribusi_admin["rows"] %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Operator / Penanggung Jawab</th>
+              <th>Cakupan Satuan</th>
+              <th class="text-center">Perwira</th>
+              <th class="text-center">Bintara</th>
+              <th class="text-center">Tamtama</th>
+              <th class="text-center">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in personnel_dashboard.distribusi_admin["rows"] %}
+            <tr>
+              <td>
+                {{ row.label }}
+                {% if not row.has_account %}
+                  <span class="badge text-bg-light ms-1">Belum ada akun</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ row.cakupan_satuan }}</td>
+              <td class="text-center">{{ row.perwira }}</td>
+              <td class="text-center">{{ row.bintara }}</td>
+              <td class="text-center">{{ row.tamtama }}</td>
+              <td class="text-center fw-semibold">{{ row.total }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada data distribusi admin yang dapat ditampilkan.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 mb-1">Blok Status Kehadiran Aktif</h2>
+            <p class="text-muted small mb-0">Ringkasan personil dengan status Sakit, Izin, dan Cuti yang masih aktif saat ini.</p>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          {% for label in ['Sakit', 'Izin', 'Cuti'] %}
+          <div class="col-md-4">
+            <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+              <div class="small text-muted">{{ label }} Aktif</div>
+              <div class="h4 mb-0">{{ personnel_dashboard.status_kehadiran["summary"][label] }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if personnel_dashboard.status_kehadiran["items"] %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Nama</th>
+                  <th>Satuan</th>
+                  <th>Jenis</th>
+                  <th>Sampai</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in personnel_dashboard.status_kehadiran["items"] %}
+                <tr>
+                  <td>{{ item.nama }}</td>
+                  <td>{{ item.satuan }}</td>
+                  <td>{{ item.jenis }}</td>
+                  <td>{{ item.sampai_tanggal }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada status kehadiran aktif.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 mb-1">Blok Status Penugasan Aktif</h2>
+            <p class="text-muted small mb-0">Ringkasan BKO Keluar, BKO Masuk, Tugas Operasi Luar Pangkalan, dan Pendidikan yang masih aktif.</p>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          {% for label in ['BKO Keluar', 'BKO Masuk', 'Tugas Operasi Luar Pangkalan', 'Pendidikan'] %}
+          <div class="col-md-6">
+            <div class="border rounded-3 p-3 h-100 bg-light-subtle">
+              <div class="small text-muted">{{ label }} Aktif</div>
+              <div class="h4 mb-0">{{ personnel_dashboard.status_penugasan["summary"][label] }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if personnel_dashboard.status_penugasan["items"] %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Nama</th>
+                  <th>Satuan</th>
+                  <th>Jenis Penugasan</th>
+                  <th>Sampai</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in personnel_dashboard.status_penugasan["items"] %}
+                <tr>
+                  <td>{{ item.nama }}</td>
+                  <td>{{ item.satuan }}</td>
+                  <td>{{ item.jenis }}</td>
+                  <td>{{ item.sampai_tanggal }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada penugasan aktif yang terpantau.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

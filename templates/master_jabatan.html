@@ -1,0 +1,655 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Master Formasi Jabatan</h1>
+    <p class="text-muted mb-0">Kelola formasi jabatan Militer dan PNS per satuan sebagai dasar keterisian jabatan, pengisian personil, dan monitoring slot kosong.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Data Personil</a>
+    <a href="{{ url_for('dashboard_super_admin') if is_super_admin else url_for('dashboard_admin') }}" class="btn btn-outline-secondary">Dashboard</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small">Total Formasi</div>
+            <div class="h4 mb-0">{{ formasi_summary.total_formasi }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small">Terisi</div>
+            <div class="h4 mb-0 text-success">{{ formasi_summary.total_terisi }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small">Kosong</div>
+            <div class="h4 mb-0 text-warning">{{ formasi_summary.total_kosong }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small">Keterisian</div>
+            <div class="h4 mb-0">{{ formasi_summary.persen_keterisian }}%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4 col-xxl-3">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 mb-0">{{ 'Edit Formasi Jabatan' if jabatan_edit_item else 'Tambah Formasi Jabatan' }}</h2>
+          {% if jabatan_edit_item %}
+            <a href="{{ url_for('master_jabatan_index') }}" class="btn btn-sm btn-outline-secondary">Batal</a>
+          {% endif %}
+        </div>
+        <form method="post" novalidate>
+          {% if jabatan_edit_item %}
+            <input type="hidden" name="item_id" value="{{ jabatan_edit_item.id }}">
+          {% endif %}
+
+          <div class="mb-3">
+            <label for="satuan_id" class="form-label">Satuan</label>
+            <select class="form-select" id="satuan_id" name="satuan_id" required>
+              <option value="">Pilih satuan</option>
+              {% for satuan in satuan_options %}
+                <option value="{{ satuan.id }}" {% if form_data.get('satuan_id', '')|string == satuan.id|string %}selected{% endif %}>{{ satuan.nama_satuan }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="jenis_formasi" class="form-label">Jenis Formasi</label>
+            <select class="form-select" id="jenis_formasi" name="jenis_formasi" required>
+              {% for choice in formasi_jenis_choices %}
+                <option value="{{ choice }}" {% if form_data.get('jenis_formasi', 'Militer') == choice %}selected{% endif %}>{{ choice }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="nama_jabatan" class="form-label">Nama Formasi Jabatan</label>
+            <input type="text" class="form-control" id="nama_jabatan" name="nama_jabatan" maxlength="160" required value="{{ form_data.get('nama_jabatan', '') }}">
+          </div>
+
+          <div class="border rounded-3 p-3 mb-3 bg-light-subtle formasi-type-block" data-formasi-type="Militer">
+            <div class="fw-semibold mb-3">Target Formasi Militer</div>
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="strata_jabatan" class="form-label">Strata Jabatan</label>
+                <select class="form-select" id="strata_jabatan" name="strata_jabatan">
+                  <option value="">Pilih strata jabatan</option>
+                  {% for choice in formasi_strata_choices %}
+                    <option value="{{ choice }}" {% if form_data.get('strata_jabatan', '') == choice %}selected{% endif %}>{{ choice }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="pangkat_target" class="form-label">Pangkat Target</label>
+                <select class="form-select" id="pangkat_target" name="pangkat_target">
+                  <option value="">Pilih pangkat target</option>
+                  {% for option_value, option_label in military_rank_choices %}
+                    <option
+                      value="{{ option_value }}"
+                      data-rank-group="{{ 'PATI' if option_value in ['Laksamana Pertama', 'Laksamana Muda'] else ('Perwira' if option_value in ['Letnan Dua', 'Letnan Satu', 'Kapten', 'Mayor', 'Letkol', 'Kolonel'] else ('Bintara' if option_value in ['Sersan Dua', 'Sersan Satu', 'Sersan Kepala', 'Sersan Mayor', 'Pelda', 'Peltu'] else 'Tamtama')) }}"
+                      {% if form_data.get('pangkat_target', '') == option_value %}selected{% endif %}
+                    >
+                      {{ option_label }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12 {% if not (form_data.get('jenis_formasi', 'Militer') == 'Militer' and form_data.get('strata_jabatan', '') in ['PATI', 'Perwira', 'Bintara', 'Tamtama']) %}d-none{% endif %}" id="korps-target-wrapper">
+                <label for="korps_target_picker" class="form-label">Korps Target</label>
+                <div class="input-group">
+                  <select class="form-select" id="korps_target_picker">
+                    <option value="">Pilih korps target</option>
+                  </select>
+                  <button class="btn btn-outline-primary" type="button" id="add-korps-target">Tambah Korps</button>
+                </div>
+                <div class="form-text" id="korps-target-hint">Pilih korps satu per satu lalu klik Tambah Korps. Opsi BS berarti bisa semua korps yang relevan dan tidak boleh digabung dengan korps spesifik.</div>
+                <div class="alert alert-warning py-2 px-3 mt-2 d-none" id="korps-target-alert" role="alert"></div>
+                <div class="master-formasi-korps-list mt-3" id="selected-korps-target-list"></div>
+                <div id="korps-target-hidden-inputs">
+                  {% set initial_korps_choices = formasi_korps_choices_by_strata.get(form_data.get('strata_jabatan', ''), formasi_perwira_korps_choices) %}
+                  {% for selected_korps in form_data.get('korps_target', []) %}
+                    <input type="hidden" name="korps_target" value="{{ selected_korps }}">
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="form-text" id="military-kj-hint">Pangkat target dan kelas jabatan tetap dapat diisi manual. Sistem hanya memberi saran aman.</div>
+              </div>
+              <div class="col-12">
+                <label for="target_syardik" class="form-label">Target Syardik</label>
+                <select class="form-select" id="target_syardik" name="target_syardik">
+                  <option value="">Pilih target syardik</option>
+                  {% for choice in syardik_choices %}
+                    <option value="{{ choice }}" {% if form_data.get('target_syardik', '') == choice %}selected{% endif %}>{{ choice }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">Informasi referensi jabatan, bukan validasi keras pengisian personil.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="border rounded-3 p-3 mb-3 bg-light-subtle formasi-type-block d-none" data-formasi-type="PNS">
+            <div class="fw-semibold mb-3">Target Formasi PNS</div>
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="golongan_target" class="form-label">Golongan Target</label>
+                <select class="form-select" id="golongan_target" name="golongan_target">
+                  <option value="">Pilih golongan target</option>
+                  {% for option_value, option_label in pns_golongan_choices %}
+                    <option value="{{ option_value }}" {% if form_data.get('golongan_target', '') == option_value %}selected{% endif %}>{{ option_label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <div class="form-text" id="pns-kj-hint">Golongan target dan kelas jabatan tetap dapat diisi manual. Sistem hanya memberi kisaran saran.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="kelas_jabatan" class="form-label">Kelas Jabatan</label>
+            <input type="number" class="form-control" id="kelas_jabatan" name="kelas_jabatan" min="1" value="{{ form_data.get('kelas_jabatan', '') }}">
+            <div class="form-text">Field ini tersedia untuk formasi Militer maupun PNS. Sistem memberi saran sesuai target, tetapi admin tetap menentukan nilai yang benar.</div>
+          </div>
+
+          <div class="mb-3">
+            <label for="keterangan" class="form-label">Keterangan</label>
+            <textarea class="form-control" id="keterangan" name="keterangan" rows="3">{{ form_data.get('keterangan', '') }}</textarea>
+          </div>
+          <div class="mb-4">
+            <label for="is_active" class="form-label">Status</label>
+            <select class="form-select" id="is_active" name="is_active">
+              <option value="1" {% if form_data.get('is_active', '1') == '1' %}selected{% endif %}>Aktif</option>
+              <option value="0" {% if form_data.get('is_active') == '0' %}selected{% endif %}>Nonaktif</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary">Simpan Formasi Jabatan</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-8 col-xxl-9">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4 master-table-panel">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 mb-1">Daftar Master Formasi Jabatan</h2>
+            <div class="small text-muted" id="formasi-filter-caption">Menampilkan seluruh formasi yang dapat Anda akses.</div>
+          </div>
+          <span class="badge text-bg-light" id="formasi-filter-count">{{ jabatan_records|length }} data</span>
+        </div>
+        {% if jabatan_records %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 master-data-table master-formasi-table">
+              <thead class="table-light">
+                <tr>
+                  <th>Jenis</th>
+                  <th>Satuan</th>
+                  <th>Formasi Jabatan</th>
+                  <th>Target</th>
+                  <th>Korps Target</th>
+                  <th>KJ</th>
+                  <th>Target Syardik</th>
+                  <th>Pengisi</th>
+                  <th>Status</th>
+                  <th>Aktif</th>
+                  <th class="text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="formasi-table-body">
+                {% for item in jabatan_records %}
+                  <tr data-satuan-id="{{ item.satuan_id }}">
+                    <td>
+                      <span class="badge text-bg-{{ 'primary' if item.jenis_formasi == 'Militer' else ('info' if item.jenis_formasi == 'PNS' else 'secondary') }}">
+                        {{ item.jenis_formasi_label }}
+                      </span>
+                    </td>
+                    <td>{{ item.satuan.nama_satuan if item.satuan else '-' }}</td>
+                    <td>
+                      <div class="fw-semibold">{{ item.nama_jabatan }}</div>
+                      {% if item.keterangan %}
+                        <div class="small text-muted">{{ item.keterangan }}</div>
+                      {% endif %}
+                    </td>
+                    <td class="small">
+                      {% if item.jenis_formasi == 'Militer' %}
+                        <div>{{ '-' if item.strata_jabatan in [none, '', 'None', 'none', 'NULL', 'null'] else item.strata_jabatan }}</div>
+                        <div class="text-muted">{{ '-' if item.pangkat_target in [none, '', 'None', 'none', 'NULL', 'null'] else item.pangkat_target }}</div>
+                      {% elif item.jenis_formasi == 'PNS' %}
+                        <div>Golongan {{ '-' if item.golongan_target in [none, '', 'None', 'none', 'NULL', 'null'] else item.golongan_target }}</div>
+                      {% else %}
+                        <span class="text-muted">-</span>
+                      {% endif %}
+                    </td>
+                    <td>{{ item.korps_target_display }}</td>
+                    <td>{{ item.kelas_jabatan if item.kelas_jabatan is not none else '-' }}</td>
+                    <td>{{ item.target_syardik or '-' }}</td>
+                    <td>{{ item.personil_pengisi.nama if item.personil_pengisi else '-' }}</td>
+                    <td>
+                      <span class="badge text-bg-{{ 'success' if item.is_terisi else 'warning' }}">
+                        {{ item.status_formasi }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="badge text-bg-{{ 'success' if item.is_active else 'secondary' }}">
+                        {{ 'Aktif' if item.is_active else 'Nonaktif' }}
+                      </span>
+                    </td>
+                    <td class="text-end">
+                      <a href="{{ url_for('master_jabatan_index', edit_id=item.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                      <form method="post" action="{{ url_for('master_jabatan_toggle', jabatan_id=item.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                          {{ 'Nonaktifkan' if item.is_active else 'Aktifkan' }}
+                        </button>
+                      </form>
+                      {% if is_super_admin %}
+                        <form method="post" action="{{ url_for('master_jabatan_delete', jabatan_id=item.id) }}" class="d-inline" onsubmit="return confirm('Hapus master formasi jabatan ini secara permanen? Tindakan ini tidak dapat dibatalkan.');">
+                          <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="text-muted mb-0 mt-3 d-none" id="formasi-empty-state">Belum ada formasi jabatan untuk satuan yang sedang dipilih.</p>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada data master formasi jabatan.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const jenisFormasiSelect = document.getElementById("jenis_formasi");
+    const satuanSelect = document.getElementById("satuan_id");
+    const strataSelect = document.getElementById("strata_jabatan");
+    const pangkatSelect = document.getElementById("pangkat_target");
+    const korpsTargetWrapper = document.getElementById("korps-target-wrapper");
+    const korpsTargetPicker = document.getElementById("korps_target_picker");
+    const addKorpsTargetButton = document.getElementById("add-korps-target");
+    const selectedKorpsTargetList = document.getElementById("selected-korps-target-list");
+    const korpsTargetHiddenInputs = document.getElementById("korps-target-hidden-inputs");
+    const korpsTargetAlert = document.getElementById("korps-target-alert");
+    const korpsTargetHint = document.getElementById("korps-target-hint");
+    const golonganSelect = document.getElementById("golongan_target");
+    const kelasJabatanInput = document.getElementById("kelas_jabatan");
+    const militaryHint = document.getElementById("military-kj-hint");
+    const pnsHint = document.getElementById("pns-kj-hint");
+    const formasiTableBody = document.getElementById("formasi-table-body");
+    const formasiFilterCaption = document.getElementById("formasi-filter-caption");
+    const formasiFilterCount = document.getElementById("formasi-filter-count");
+    const formasiEmptyState = document.getElementById("formasi-empty-state");
+    const militarySuggestions = {{ military_kj_suggestions|tojson }};
+    const pnsSuggestions = {{ pns_kj_suggestions|tojson }};
+    const korpsChoicesByStrata = {{ formasi_korps_choices_by_strata|tojson }};
+    const allKorpsValue = "BS";
+    let selectedKorpsTargets = {{ form_data.get('korps_target', [])|tojson }};
+
+    if (!jenisFormasiSelect) {
+      return;
+    }
+
+    function syncPangkatMiliterOptions() {
+      if (!pangkatSelect) {
+        return;
+      }
+      const selectedStrata = strataSelect ? (strataSelect.value || "") : "";
+      let hasVisibleSelected = false;
+
+      Array.from(pangkatSelect.options).forEach((option, index) => {
+        if (index === 0) {
+          option.hidden = false;
+          option.disabled = false;
+          return;
+        }
+        const optionGroup = option.getAttribute("data-rank-group") || "";
+        const isVisible = !selectedStrata || !optionGroup || optionGroup === selectedStrata;
+        option.hidden = !isVisible;
+        option.disabled = !isVisible;
+        if (isVisible && option.selected) {
+          hasVisibleSelected = true;
+        }
+      });
+
+      if (!hasVisibleSelected) {
+        pangkatSelect.value = "";
+      }
+      if (window.refreshSearchableSelect) {
+        window.refreshSearchableSelect(pangkatSelect);
+      }
+    }
+
+    function updateSuggestionText() {
+      const jenisFormasi = jenisFormasiSelect.value || "Militer";
+      if (jenisFormasi === "Militer" && militaryHint) {
+        const selectedRank = pangkatSelect ? pangkatSelect.value : "";
+        const suggested = selectedRank ? (militarySuggestions[selectedRank] || []) : [];
+        militaryHint.textContent = suggested.length
+          ? "Saran KJ untuk pangkat target ini: " + suggested.join(", ") + ". Admin tetap dapat memilih KJ yang benar sesuai formasi."
+          : "Pangkat target dan kelas jabatan tetap dapat diisi manual. Sistem hanya memberi saran aman.";
+      }
+      if (jenisFormasi === "PNS" && pnsHint) {
+        const selectedGolongan = golonganSelect ? golonganSelect.value : "";
+        const suggested = selectedGolongan ? (pnsSuggestions[selectedGolongan] || []) : [];
+        pnsHint.textContent = suggested.length
+          ? "Kisaran saran KJ untuk golongan target ini: " + suggested.join(", ") + ". Admin tetap dapat memilih KJ yang benar sesuai formasi."
+          : "Golongan target dan kelas jabatan tetap dapat diisi manual. Sistem hanya memberi kisaran saran.";
+      }
+    }
+
+    function normalizeSelectedKorpsTargets(values) {
+      const uniqueValues = [];
+      (values || []).forEach((value) => {
+        const normalizedValue = String(value || "").trim();
+        if (normalizedValue && !uniqueValues.includes(normalizedValue)) {
+          uniqueValues.push(normalizedValue);
+        }
+      });
+      if (uniqueValues.includes(allKorpsValue)) {
+        return uniqueValues.length === 1 ? [allKorpsValue] : uniqueValues;
+      }
+      return uniqueValues;
+    }
+
+    function setKorpsTargetAlert(message) {
+      if (!korpsTargetAlert) {
+        return;
+      }
+      korpsTargetAlert.textContent = message || "";
+      korpsTargetAlert.classList.toggle("d-none", !message);
+    }
+
+    function getKorpsLabel(value) {
+      const currentStrata = strataSelect ? (strataSelect.value || "") : "";
+      const options = korpsChoicesByStrata[currentStrata] || [];
+      const match = options.find((entry) => {
+        const optionValue = Array.isArray(entry) ? entry[0] : entry.value;
+        return optionValue === value;
+      });
+      if (!match) {
+        return value;
+      }
+      return Array.isArray(match) ? (match[1] || match[0]) : (match.label || match.value || value);
+    }
+
+    function syncKorpsTargetHiddenInputs() {
+      if (!korpsTargetHiddenInputs) {
+        return;
+      }
+      korpsTargetHiddenInputs.innerHTML = "";
+      selectedKorpsTargets.forEach((value) => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "korps_target";
+        input.value = value;
+        korpsTargetHiddenInputs.appendChild(input);
+      });
+    }
+
+    function renderSelectedKorpsTargets() {
+      if (!selectedKorpsTargetList) {
+        return;
+      }
+      selectedKorpsTargets = normalizeSelectedKorpsTargets(selectedKorpsTargets);
+      selectedKorpsTargetList.innerHTML = "";
+
+      if (!selectedKorpsTargets.length) {
+        const emptyState = document.createElement("div");
+        emptyState.className = "text-muted small";
+        emptyState.textContent = "Belum ada korps target dipilih.";
+        selectedKorpsTargetList.appendChild(emptyState);
+        syncKorpsTargetHiddenInputs();
+        return;
+      }
+
+      selectedKorpsTargets.forEach((value) => {
+        const chip = document.createElement("span");
+        chip.className = "master-formasi-korps-chip";
+        const label = document.createElement("span");
+        label.textContent = getKorpsLabel(value);
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "btn-close";
+        removeButton.setAttribute("aria-label", "Hapus korps target");
+        removeButton.addEventListener("click", function () {
+          selectedKorpsTargets = selectedKorpsTargets.filter((item) => item !== value);
+          setKorpsTargetAlert("");
+          renderSelectedKorpsTargets();
+          syncKorpsTargetPickerDisabledState();
+        });
+        chip.appendChild(label);
+        chip.appendChild(removeButton);
+        selectedKorpsTargetList.appendChild(chip);
+      });
+      syncKorpsTargetHiddenInputs();
+    }
+
+    function syncKorpsTargetPickerDisabledState() {
+      if (!korpsTargetPicker) {
+        return;
+      }
+      const hasBS = selectedKorpsTargets.includes(allKorpsValue);
+      Array.from(korpsTargetPicker.options).forEach((option) => {
+        if (!option.value) {
+          option.disabled = false;
+          return;
+        }
+        option.disabled = selectedKorpsTargets.includes(option.value) || (hasBS && option.value !== allKorpsValue);
+      });
+    }
+
+    function syncKorpsTargetOptions() {
+      if (!korpsTargetPicker) {
+        return;
+      }
+      const currentStrata = strataSelect ? (strataSelect.value || "") : "";
+      const options = korpsChoicesByStrata[currentStrata] || [];
+      selectedKorpsTargets = selectedKorpsTargets.filter((value) => {
+        return options.some((entry) => {
+          const optionValue = Array.isArray(entry) ? entry[0] : entry.value;
+          return optionValue === value;
+        });
+      });
+      korpsTargetPicker.innerHTML = "";
+
+      const placeholderOption = document.createElement("option");
+      placeholderOption.value = "";
+      placeholderOption.textContent = "Pilih korps target";
+      korpsTargetPicker.appendChild(placeholderOption);
+
+      options.forEach((entry) => {
+        const optionValue = Array.isArray(entry) ? entry[0] : entry.value;
+        const optionLabel = Array.isArray(entry) ? entry[1] : entry.label;
+        const optionElement = document.createElement("option");
+        optionElement.value = optionValue;
+        optionElement.textContent = optionLabel;
+        korpsTargetPicker.appendChild(optionElement);
+      });
+
+      if (korpsTargetHint) {
+        korpsTargetHint.textContent = currentStrata
+          ? `Pilih korps target untuk strata ${currentStrata}, lalu klik Tambah Korps. Opsi BS berarti bisa semua korps yang relevan.`
+          : "Pilih strata jabatan lebih dulu untuk menentukan daftar korps target yang relevan.";
+      }
+      renderSelectedKorpsTargets();
+      syncKorpsTargetPickerDisabledState();
+    }
+
+    function addSelectedKorpsTarget() {
+      if (!korpsTargetPicker) {
+        return;
+      }
+      const value = korpsTargetPicker.value || "";
+      if (!value) {
+        setKorpsTargetAlert("Pilih korps target terlebih dahulu.");
+        return;
+      }
+      if (selectedKorpsTargets.includes(value)) {
+        setKorpsTargetAlert("Korps target tersebut sudah ada dalam daftar.");
+        return;
+      }
+      if (value === allKorpsValue && selectedKorpsTargets.length) {
+        setKorpsTargetAlert("BS tidak boleh digabung dengan korps spesifik. Hapus korps lain terlebih dahulu sebelum memilih BS.");
+        return;
+      }
+      if (value !== allKorpsValue && selectedKorpsTargets.includes(allKorpsValue)) {
+        setKorpsTargetAlert("Korps spesifik tidak boleh ditambahkan karena BS sudah dipilih. Hapus BS terlebih dahulu jika ingin memilih korps spesifik.");
+        return;
+      }
+      selectedKorpsTargets.push(value);
+      korpsTargetPicker.value = "";
+      setKorpsTargetAlert("");
+      renderSelectedKorpsTargets();
+      syncKorpsTargetPickerDisabledState();
+    }
+
+    function syncFormasiTypeBlocks() {
+      const currentType = jenisFormasiSelect.value || "Militer";
+      document.querySelectorAll(".formasi-type-block").forEach((element) => {
+        const isVisible = element.getAttribute("data-formasi-type") === currentType;
+        element.classList.toggle("d-none", !isVisible);
+      });
+
+      if (strataSelect) {
+        strataSelect.required = currentType === "Militer";
+        if (currentType !== "Militer") {
+          strataSelect.value = "";
+        }
+      }
+      if (pangkatSelect) {
+        pangkatSelect.required = currentType === "Militer";
+        if (currentType !== "Militer") {
+          pangkatSelect.value = "";
+        }
+      }
+      const currentStrata = strataSelect ? (strataSelect.value || "") : "";
+      const showKorpsTarget = currentType === "Militer" && ["PATI", "Perwira", "Bintara", "Tamtama"].includes(currentStrata);
+      if (korpsTargetWrapper) {
+        korpsTargetWrapper.classList.toggle("d-none", !showKorpsTarget);
+      }
+      if (korpsTargetPicker) {
+        if (!showKorpsTarget) {
+          selectedKorpsTargets = [];
+          korpsTargetPicker.value = "";
+          renderSelectedKorpsTargets();
+          setKorpsTargetAlert("");
+        } else {
+          syncKorpsTargetOptions();
+        }
+      }
+      if (golonganSelect) {
+        golonganSelect.required = currentType === "PNS";
+        if (currentType !== "PNS") {
+          golonganSelect.value = "";
+        }
+      }
+
+      syncPangkatMiliterOptions();
+      updateSuggestionText();
+      if (window.refreshSearchableSelect) {
+        if (strataSelect) {
+          window.refreshSearchableSelect(strataSelect);
+        }
+        if (golonganSelect) {
+          window.refreshSearchableSelect(golonganSelect);
+        }
+      }
+    }
+
+    function syncFormasiTableBySatuan() {
+      if (!formasiTableBody || !satuanSelect) {
+        return;
+      }
+
+      const selectedSatuanId = satuanSelect.value || "";
+      const selectedOption = satuanSelect.options[satuanSelect.selectedIndex];
+      const selectedSatuanLabel = selectedOption && selectedSatuanId ? selectedOption.text.trim() : "";
+      const rows = Array.from(formasiTableBody.querySelectorAll("tr[data-satuan-id]"));
+      let visibleCount = 0;
+
+      rows.forEach((row) => {
+        const rowSatuanId = row.getAttribute("data-satuan-id") || "";
+        const isVisible = !selectedSatuanId || rowSatuanId === selectedSatuanId;
+        row.classList.toggle("d-none", !isVisible);
+        if (isVisible) {
+          visibleCount += 1;
+        }
+      });
+
+      if (formasiFilterCount) {
+        formasiFilterCount.textContent = `${visibleCount} data`;
+      }
+      if (formasiFilterCaption) {
+        formasiFilterCaption.textContent = selectedSatuanLabel
+          ? `Menampilkan formasi jabatan untuk satuan ${selectedSatuanLabel}.`
+          : "Pilih satuan pada form untuk memfilter daftar formasi. Saat belum dipilih, seluruh formasi yang dapat Anda akses tetap ditampilkan.";
+      }
+      if (formasiEmptyState) {
+        formasiEmptyState.classList.toggle("d-none", visibleCount !== 0);
+      }
+    }
+
+    jenisFormasiSelect.addEventListener("change", syncFormasiTypeBlocks);
+    if (satuanSelect) {
+      satuanSelect.addEventListener("change", syncFormasiTableBySatuan);
+    }
+    if (strataSelect) {
+      strataSelect.addEventListener("change", function () {
+        syncPangkatMiliterOptions();
+        syncFormasiTypeBlocks();
+        updateSuggestionText();
+      });
+    }
+    if (addKorpsTargetButton) {
+      addKorpsTargetButton.addEventListener("click", addSelectedKorpsTarget);
+    }
+    if (korpsTargetPicker) {
+      korpsTargetPicker.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          addSelectedKorpsTarget();
+        }
+      });
+    }
+    if (pangkatSelect) {
+      pangkatSelect.addEventListener("change", updateSuggestionText);
+    }
+    if (golonganSelect) {
+      golonganSelect.addEventListener("change", updateSuggestionText);
+    }
+
+    syncFormasiTypeBlocks();
+    syncFormasiTableBySatuan();
+    if (kelasJabatanInput && !kelasJabatanInput.value) {
+      kelasJabatanInput.placeholder = "Contoh: 10";
+    }
+  })();
+</script>
+{% endblock %}

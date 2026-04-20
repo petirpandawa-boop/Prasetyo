@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+instance/
+static/uploads/*
+!static/uploads/.gitkeep
+private_uploads/*
+!private_uploads/.gitkeep
+logs/
+backups/
+certbot/conf/
+certbot/www/

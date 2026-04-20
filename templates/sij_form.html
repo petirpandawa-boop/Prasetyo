@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Pengajuan Surat Izin Jalan</h1>
+    <p class="text-muted mb-0">Form pengajuan Surat Izin Jalan yang ringkas, formal, dan siap diproses admin.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('sij_my_index') }}" class="btn btn-outline-secondary">Pengajuan Saya</a>
+    <a href="{{ url_for('dashboard_user') }}" class="btn btn-outline-primary">Dashboard</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <form method="post" enctype="multipart/form-data" novalidate>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="nama" class="form-label">Nama</label>
+          <input type="text" class="form-control" id="nama" name="nama" value="{{ form_data.get('nama', '') }}" required>
+        </div>
+        <div class="col-md-6">
+          <label for="pangkat_nrp" class="form-label">Pangkat / NRP</label>
+          <input type="text" class="form-control" id="pangkat_nrp" name="pangkat_nrp" value="{{ form_data.get('pangkat_nrp', '') }}" required>
+        </div>
+        <div class="col-md-6">
+          <label for="jabatan_kesatuan" class="form-label">Jabatan / Kesatuan</label>
+          <input type="text" class="form-control" id="jabatan_kesatuan" name="jabatan_kesatuan" value="{{ form_data.get('jabatan_kesatuan', '') }}" required>
+        </div>
+        <div class="col-md-6">
+          <label for="pengikut" class="form-label">Pengikut</label>
+          <input type="text" class="form-control" id="pengikut" name="pengikut" value="{{ form_data.get('pengikut', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label for="pergi_dari" class="form-label">Pergi Dari</label>
+          <input type="text" class="form-control" id="pergi_dari" name="pergi_dari" value="{{ form_data.get('pergi_dari', 'Sorong') }}" required>
+        </div>
+        <div class="col-md-8">
+          <label for="tempat_tujuan" class="form-label">Tempat Tujuan</label>
+          <input type="text" class="form-control" id="tempat_tujuan" name="tempat_tujuan" value="{{ form_data.get('tempat_tujuan', '') }}" required>
+        </div>
+        <div class="col-12">
+          <label for="keperluan" class="form-label">Keperluan</label>
+          <textarea class="form-control" id="keperluan" name="keperluan" rows="3" required>{{ form_data.get('keperluan', '') }}</textarea>
+        </div>
+        <div class="col-md-6">
+          <label for="kendaraan" class="form-label">Kendaraan</label>
+          <input type="text" class="form-control" id="kendaraan" name="kendaraan" value="{{ form_data.get('kendaraan', '') }}">
+        </div>
+        <div class="col-md-3">
+          <label for="berangkat_tanggal" class="form-label">Berangkat Tanggal</label>
+          <input type="date" class="form-control" id="berangkat_tanggal" name="berangkat_tanggal" value="{{ form_data.get('berangkat_tanggal', '') }}" required>
+        </div>
+        <div class="col-md-3">
+          <label for="kembali_tanggal" class="form-label">Kembali Tanggal</label>
+          <input type="date" class="form-control" id="kembali_tanggal" name="kembali_tanggal" value="{{ form_data.get('kembali_tanggal', '') }}" required>
+        </div>
+        <div class="col-12">
+          <label for="catatan" class="form-label">Catatan</label>
+          <textarea class="form-control" id="catatan" name="catatan" rows="3">{{ form_data.get('catatan', '') }}</textarea>
+        </div>
+        <div class="col-md-6">
+          <label for="jabatan_penandatangan" class="form-label">Jabatan Penandatangan</label>
+          <select class="form-select" id="jabatan_penandatangan" name="jabatan_penandatangan" required>
+            <option value="">Pilih pejabat penandatangan</option>
+            {% for choice in signatory_choices %}
+              <option value="{{ choice }}" {% if form_data.get('jabatan_penandatangan') == choice %}selected{% endif %}>{{ choice }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label for="nama_penandatangan" class="form-label">Nama Penandatangan</label>
+          <input type="text" class="form-control" id="nama_penandatangan" name="nama_penandatangan" value="{{ form_data.get('nama_penandatangan', '') }}" required>
+        </div>
+        <div class="col-12">
+          <label for="buku_permohonan" class="form-label">Upload Buku Permohonan</label>
+          <input type="file" class="form-control" id="buku_permohonan" name="buku_permohonan" accept=".pdf,.jpg,.jpeg,.png,.webp">
+          <div class="form-text">Format yang didukung: PDF, JPG, JPEG, PNG, WEBP. Maksimal 2 MB.</div>
+        </div>
+      </div>
+
+      <div class="mt-4 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Kirim Pengajuan</button>
+        <a href="{{ url_for('sij_my_index') }}" class="btn btn-outline-secondary">Kembali</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

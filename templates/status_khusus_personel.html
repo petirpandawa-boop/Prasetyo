@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Status Khusus Personel</h1>
+    <p class="text-muted mb-0">Kelola riwayat status khusus personel yang terpisah dari Sakit / Izin / Cuti.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ dashboard_url }}" class="btn btn-outline-secondary">Kembali ke Dashboard</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h5 mb-0">{% if status_khusus_edit_item %}Edit{% else %}Input{% endif %} Status Khusus</h2>
+          <span class="badge text-bg-light">{{ status_khusus_records|length }} data</span>
+        </div>
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% if status_khusus_edit_item %}
+            <input type="hidden" name="item_id" value="{{ status_khusus_edit_item.id }}">
+          {% endif %}
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="personil_id" class="form-label">Personil</label>
+              <select class="form-select" id="personil_id" name="personil_id" required>
+                <option value="">Pilih personil</option>
+                {% for option in personil_options %}
+                  <option value="{{ option.value }}" {% if form_data.get('personil_id', '') == option.value %}selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label for="jenis_status" class="form-label">Jenis Status Khusus</label>
+              <select class="form-select" id="jenis_status" name="jenis_status" required>
+                <option value="">Pilih jenis status</option>
+                {% for jenis in jenis_status_choices %}
+                  <option value="{{ jenis }}" {% if form_data.get('jenis_status', '') == jenis %}selected{% endif %}>{{ jenis }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="tanggal_mulai" class="form-label">Tanggal Mulai</label>
+              <input type="date" class="form-control" id="tanggal_mulai" name="tanggal_mulai" value="{{ form_data.get('tanggal_mulai', '') }}" required>
+            </div>
+            <div class="col-md-6">
+              <label for="tanggal_selesai" class="form-label">Tanggal Selesai</label>
+              <input type="date" class="form-control" id="tanggal_selesai" name="tanggal_selesai" value="{{ form_data.get('tanggal_selesai', '') }}" required>
+            </div>
+            <div class="col-12">
+              <label for="keterangan" class="form-label">Keterangan</label>
+              <textarea class="form-control" id="keterangan" name="keterangan" rows="3">{{ form_data.get('keterangan', '') }}</textarea>
+            </div>
+            <div class="col-12">
+              <label for="lampiran" class="form-label">Lampiran</label>
+              <input type="file" class="form-control" id="lampiran" name="lampiran">
+              <div class="form-text">Format yang didukung: PDF, JPG, JPEG, PNG, WEBP.</div>
+              {% if status_khusus_edit_item and status_khusus_edit_item.lampiran_filename %}
+                <div class="small mt-2">
+                  File saat ini:
+                  <a href="{{ supporting_file_url(status_khusus_edit_item.lampiran_filename) }}" target="_blank" rel="noopener">Lihat lampiran</a>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+          <div class="mt-4 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">{% if status_khusus_edit_item %}Update{% else %}Simpan{% endif %}</button>
+            {% if status_khusus_edit_item %}
+              <a href="{{ url_for('status_khusus_personel_index') }}" class="btn btn-outline-secondary">Batal Edit</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 mb-1">Daftar Status Khusus</h2>
+            <p class="text-muted small mb-0">Status aktif dihitung jika tanggal hari ini berada di antara tanggal mulai dan tanggal selesai.</p>
+          </div>
+        </div>
+        {% if status_khusus_records %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Personil</th>
+                  <th>Jenis</th>
+                  <th>Periode</th>
+                  <th>Keterangan</th>
+                  <th>Lampiran</th>
+                  <th>Input</th>
+                  <th class="text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in status_khusus_records %}
+                  <tr>
+                    <td>
+                      <div class="fw-semibold">{{ item.personil.nama if item.personil else '-' }}</div>
+                      <div class="small text-muted">{{ item.personil.primary_identifier if item.personil else '-' }} / {{ item.personil.satuan if item.personil and item.personil.satuan else '-' }}</div>
+                    </td>
+                    <td>
+                      <span class="badge text-bg-{{ status_khusus_badge_class(item.jenis_status) }}">{{ item.jenis_status }}</span>
+                      {% if item.is_active_today %}
+                        <div class="small text-success mt-1">Aktif saat ini</div>
+                      {% endif %}
+                    </td>
+                    <td>{{ format_display_value(item.tanggal_mulai) }} s.d. {{ format_display_value(item.tanggal_selesai) }}</td>
+                    <td>{{ item.keterangan or '-' }}</td>
+                    <td>
+                      {% if item.lampiran_filename %}
+                        <a href="{{ supporting_file_url(item.lampiran_filename) }}" target="_blank" rel="noopener">Lihat Lampiran</a>
+                      {% else %}
+                        -
+                      {% endif %}
+                    </td>
+                    <td>
+                      <div>{{ item.input_by.username if item.input_by else '-' }}</div>
+                      <div class="small text-muted">{{ format_display_value(item.created_at) }}</div>
+                    </td>
+                    <td class="text-end">
+                      <a href="{{ url_for('status_khusus_personel_index', edit_id=item.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                      <form action="{{ url_for('delete_status_khusus_personel', status_id=item.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus data status khusus personel ini?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada data status khusus personel.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

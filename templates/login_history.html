@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Log History Akun</h1>
+    <p class="text-muted mb-0">Riwayat percobaan login aplikasi untuk kebutuhan audit Super Admin.</p>
+  </div>
+  <a href="{{ url_for('dashboard_super_admin') }}" class="btn btn-outline-secondary">Kembali ke Dashboard</a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label for="username" class="form-label">Username</label>
+        <input type="text" class="form-control" id="username" name="username" value="{{ filter_data.get('username', '') }}" placeholder="Cari username">
+      </div>
+      <div class="col-md-3">
+        <label for="status" class="form-label">Status Login</label>
+        <select class="form-select" id="status" name="status">
+          <option value="">Semua status</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if filter_data.get('status') == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="tanggal_mulai" class="form-label">Dari Tanggal</label>
+        <input type="date" class="form-control" id="tanggal_mulai" name="tanggal_mulai" value="{{ filter_data.get('tanggal_mulai', '') }}">
+      </div>
+      <div class="col-md-2">
+        <label for="tanggal_selesai" class="form-label">Sampai Tanggal</label>
+        <input type="date" class="form-control" id="tanggal_selesai" name="tanggal_selesai" value="{{ filter_data.get('tanggal_selesai', '') }}">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary w-100">Filter</button>
+        <a href="{{ url_for('login_history_index') }}" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Daftar Log Login</h2>
+        <p class="text-muted small mb-0">Menampilkan maksimal 500 log terbaru sesuai filter.</p>
+      </div>
+      <span class="badge text-bg-light">{{ records|length }} data</span>
+    </div>
+    {% if records %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Waktu Login</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>IP Address</th>
+              <th>User Agent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in records %}
+              <tr>
+                <td>{{ format_display_value(item.login_at) }}</td>
+                <td>{{ item.username or '-' }}</td>
+                <td>{{ role_label(item.role) if item.role else '-' }}</td>
+                <td>
+                  <span class="badge text-bg-{{ 'success' if item.status == 'berhasil' else 'danger' }}">
+                    {{ item.status|title }}
+                  </span>
+                </td>
+                <td>{{ item.ip_address or '-' }}</td>
+                <td class="small text-break">{{ item.user_agent or '-' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada log login sesuai filter.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

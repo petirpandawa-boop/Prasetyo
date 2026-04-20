@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-muted mb-0">Form ini hanya untuk akun role `user`. Login ID otomatis memakai NRP/NIP personil, dan password awal memakai tanggal lahir format DDMMYYYY.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('user_account_index') }}" class="btn btn-outline-secondary">Kembali ke Manajemen User</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="is_active" class="form-label">Status Akun</label>
+          <select class="form-select" id="is_active" name="is_active">
+            <option value="1" {% if form_data.get('is_active', '1') == '1' %}selected{% endif %}>Aktif</option>
+            <option value="0" {% if form_data.get('is_active') == '0' %}selected{% endif %}>Nonaktif</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Aturan Login</label>
+          <div class="form-control bg-light">
+            NRP/NIP sebagai login ID, tanggal lahir sebagai password awal.
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label for="personil_id" class="form-label">Personil Terkait</label>
+          <select class="form-select" id="personil_id" name="personil_id" required>
+            <option value="">Pilih personil</option>
+            {% for personil in personil_options %}
+              <option value="{{ personil.id }}" {% if form_data.get('personil_id', '')|string == personil.id|string %}selected{% endif %}>
+                {{ personil.nama }}{% if personil.satuan %} / {{ personil.satuan }}{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Daftar personil otomatis dibatasi sesuai scope satuan admin yang sedang login.</div>
+        </div>
+        {% if user_account %}
+        <div class="col-md-6">
+          <label class="form-label">Login ID Saat Ini</label>
+          <div class="form-control bg-light">{{ user_account.username }}</div>
+          <div class="form-text">Login ID akan disesuaikan otomatis jika personil terkait diganti.</div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="alert alert-info mt-4 mb-0">
+        Akun yang dibuat dari halaman ini wajib mengganti password setelah login pertama. Jika personil belum memiliki NRP/NIP atau tanggal lahir, sistem akan menolak pembuatan akun.
+      </div>
+
+      <div class="mt-4 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Simpan Akun User</button>
+        <a href="{{ url_for('user_account_index') }}" class="btn btn-outline-secondary">Batal</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

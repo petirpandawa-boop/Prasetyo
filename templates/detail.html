@@ -1,0 +1,475 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Detail Personil</h1>
+    <p class="text-muted mb-0">Identitas, ringkasan dinamis, dan seluruh data riwayat personil.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if ((is_admin and has_admin_permission('export_documents')) or is_super_admin or is_pimpinan or is_user_role and user_can_export_own_pdf) or not detail_pdf_requires_login %}
+      <a href="{{ url_for('export_detail_personil_pdf', personil_id=personil.id) }}" class="btn btn-outline-dark">Export PDF</a>
+    {% endif %}
+    {% if is_admin and has_admin_permission('edit_personil') %}
+      <a href="{{ url_for('edit_personil', personil_id=personil.id) }}" class="btn btn-primary">Buka Workspace Edit</a>
+    {% endif %}
+    <a href="{{ url_for('my_profile') if is_user_role else (url_for('pimpinan_personel_index') if is_pimpinan else url_for('index')) }}" class="btn btn-outline-secondary">Kembali</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body p-4">
+        <img src="{{ photo_url(personil) }}" alt="{{ personil.nama }}" class="detail-photo mb-4" onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/default-personil.svg') }}';">
+        <h2 class="h5 mb-3">Identitas Utama</h2>
+        <dl class="row mb-0 small">
+          <dt class="col-5">Jenis Personil</dt>
+          <dd class="col-7">{{ 'PNS' if personil.is_pns else 'Militer' }}</dd>
+          <dt class="col-5">Nama</dt>
+          <dd class="col-7">{{ personil.nama }}</dd>
+          <dt class="col-5">{{ personil.identifier_label }}</dt>
+          <dd class="col-7">{{ personil.primary_identifier }}</dd>
+          {% if personil.is_militer %}
+          <dt class="col-5">Korps</dt>
+          <dd class="col-7">{{ personil.korps or "-" }}</dd>
+          <dt class="col-5">Strata Militer</dt>
+          <dd class="col-7">{{ personil.strata_militer }}</dd>
+          {% if personil.show_asal_lulusan %}
+          <dt class="col-5">Asal Lulusan</dt>
+          <dd class="col-7">{{ personil.asal_lulusan or "-" }}</dd>
+          {% endif %}
+          {% else %}
+          <dt class="col-5">Golongan / Pangkat</dt>
+          <dd class="col-7">{{ personil.golongan_pns_aktif }}</dd>
+          {% endif %}
+          <dt class="col-5">Tempat/Tgl Lahir</dt>
+          <dd class="col-7">
+            {{ personil.tempat_lahir or "-" }}
+            {% if personil.tanggal_lahir %}/ {{ personil.tanggal_lahir.strftime("%d-%m-%Y") }}{% endif %}
+          </dd>
+          <dt class="col-5">Jenis Kelamin</dt>
+          <dd class="col-7">{{ personil.jenis_kelamin or "-" }}</dd>
+          <dt class="col-5">Suku</dt>
+          <dd class="col-7">{{ personil.suku or "-" }}</dd>
+          <dt class="col-5">Agama</dt>
+          <dd class="col-7">{{ personil.agama or "-" }}</dd>
+          <dt class="col-5">Status Pernikahan</dt>
+          <dd class="col-7">{{ personil.status_pernikahan or "-" }}</dd>
+          {% if personil.status_pernikahan == 'TD' %}
+          <dt class="col-5">Akomodasi</dt>
+          <dd class="col-7">{{ personil.akomodasi or "-" }}</dd>
+          {% endif %}
+          <dt class="col-5">No HP</dt>
+          <dd class="col-7">{{ personil.no_hp or "-" }}</dd>
+          <dt class="col-5">Email</dt>
+          <dd class="col-7 text-break">{{ personil.email or "-" }}</dd>
+          <dt class="col-5">Profesi</dt>
+          <dd class="col-7">{{ personil.profesi or "-" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Ringkasan Dinas</h2>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">{{ 'Golongan Aktif' if personil.is_pns else 'Pangkat Aktif' }}</div>
+              <div class="info-value">{{ personil.pangkat_aktif }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Jabatan Aktif</div>
+              <div class="info-value">{{ personil.jabatan_aktif }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Formasi Jabatan</div>
+              <div class="info-value">{{ personil.formasi_jabatan.nama_jabatan if personil.formasi_jabatan else "-" }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Jabatan Lengkap</div>
+              <div class="info-value">{{ personil.jabatan_lengkap }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Usia</div>
+              <div class="info-value">{{ personil.usia }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">{{ 'Masa Kerja PNS' if personil.is_pns else 'Masa Dinas Prajurit' }}</div>
+              <div class="info-value">{{ personil.masa_dinas_prajurit }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">{{ 'Masa Dalam Golongan' if personil.is_pns else 'Masa Dinas Dalam Pangkat' }}</div>
+              <div class="info-value">{{ personil.masa_dinas_dalam_pangkat }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Lama Jabatan</div>
+              <div class="info-value">{{ personil.lama_jabatan }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">Kedudukan Dinas</div>
+              <div class="info-value">{{ personil.kedudukan_dinas or "-" }}</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="info-box">
+              <div class="info-label">{{ 'TMT PNS' if personil.is_pns else 'TMT TNI / TMT Fiktif' }}</div>
+              <div class="info-value">
+                {% if personil.is_pns %}
+                  {{ format_display_value(personil.tmt_pns) }}
+                {% else %}
+                  {{ format_display_value(personil.tmt_tni) }} / {{ format_display_value(personil.tmt_fiktif) }}
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Alamat dan Keterangan</h2>
+        <dl class="row mb-0">
+          <dt class="col-sm-3">Alamat</dt>
+          <dd class="col-sm-9">{{ personil.alamat or "-" }}</dd>
+          <dt class="col-sm-3">Keterangan</dt>
+          <dd class="col-sm-9">{{ personil.keterangan or "-" }}</dd>
+          <dt class="col-sm-3">Tanggal Masuk</dt>
+          <dd class="col-sm-9">{{ format_display_value(personil.tanggal_masuk) }}</dd>
+          <dt class="col-sm-3">Satuan</dt>
+          <dd class="col-sm-9">{{ personil.satuan or "-" }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    {% if personil.kedudukan_dinas == 'BKO' %}
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-3">Informasi BKO Masuk</h2>
+          <dl class="row mb-0">
+            <dt class="col-sm-3">Status</dt>
+            <dd class="col-sm-9">{{ personil.kedudukan_dinas or '-' }}</dd>
+            <dt class="col-sm-3">Satuan Asal</dt>
+            <dd class="col-sm-9">{{ personil.bko_satuan_asal or '-' }}</dd>
+            <dt class="col-sm-3">Periode</dt>
+            <dd class="col-sm-9">
+              {% if personil.bko_tanggal_mulai or personil.bko_tanggal_selesai %}
+                {{ format_display_value(personil.bko_tanggal_mulai) }} s.d. {{ format_display_value(personil.bko_tanggal_selesai) }}
+              {% else %}
+                -
+              {% endif %}
+            </dd>
+            <dt class="col-sm-3">Dasar / Nomor Surat</dt>
+            <dd class="col-sm-9">{{ personil.bko_dasar_nomor_surat or '-' }}</dd>
+            <dt class="col-sm-3">Keterangan</dt>
+            <dd class="col-sm-9">{{ personil.bko_keterangan or '-' }}</dd>
+          </dl>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <h2 class="h5 mb-0">Status Kehadiran Saat Ini</h2>
+          {% if status_kehadiran_aktif and status_kehadiran_aktif.lampiran_filename %}
+            <a href="{{ supporting_file_url(status_kehadiran_aktif.lampiran_filename) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Lihat Lampiran</a>
+          {% endif %}
+        </div>
+        <dl class="row mb-0">
+          <dt class="col-sm-3">Status</dt>
+          <dd class="col-sm-9">{{ status_kehadiran_aktif.jenis_status if status_kehadiran_aktif else 'Hadir / Tidak ada status aktif' }}</dd>
+          <dt class="col-sm-3">Periode</dt>
+          <dd class="col-sm-9">
+            {% if status_kehadiran_aktif %}
+              {{ format_display_value(status_kehadiran_aktif.tanggal_mulai) }} s.d. {{ format_display_value(status_kehadiran_aktif.tanggal_selesai) }}
+            {% else %}
+              -
+            {% endif %}
+          </dd>
+          <dt class="col-sm-3">Keterangan</dt>
+          <dd class="col-sm-9">{{ status_kehadiran_aktif.keterangan if status_kehadiran_aktif and status_kehadiran_aktif.keterangan else '-' }}</dd>
+          <dt class="col-sm-3">Diinput Oleh</dt>
+          <dd class="col-sm-9">{{ status_kehadiran_aktif.input_by.username if status_kehadiran_aktif and status_kehadiran_aktif.input_by else '-' }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <h2 class="h5 mb-0">Status Kesehatan</h2>
+          {% if status_kesehatan and status_kesehatan.hasil_kesehatan_filename and supporting_file_url(status_kesehatan.hasil_kesehatan_filename) %}
+            <a href="{{ supporting_file_url(status_kesehatan.hasil_kesehatan_filename) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Lihat File Hasil</a>
+          {% endif %}
+        </div>
+        <dl class="row mb-0">
+          <dt class="col-sm-3">Status</dt>
+          <dd class="col-sm-9">{{ status_kesehatan.status_kesehatan if status_kesehatan and status_kesehatan.status_kesehatan else '-' }}</dd>
+          <dt class="col-sm-3">Keterangan</dt>
+          <dd class="col-sm-9">{{ status_kesehatan.keterangan if status_kesehatan and status_kesehatan.keterangan else '-' }}</dd>
+          <dt class="col-sm-3">Update Terakhir</dt>
+          <dd class="col-sm-9">{{ format_display_value(status_kesehatan.updated_at) if status_kesehatan else '-' }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <h2 class="h5 mb-0">Status Khusus Personel</h2>
+          {% if status_khusus_aktif and status_khusus_aktif.lampiran_filename %}
+            <a href="{{ supporting_file_url(status_khusus_aktif.lampiran_filename) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Lihat Lampiran Aktif</a>
+          {% endif %}
+        </div>
+        <dl class="row mb-0">
+          <dt class="col-sm-3">Status Aktif</dt>
+          <dd class="col-sm-9">{{ status_khusus_aktif.jenis_status if status_khusus_aktif else 'Tidak ada status khusus aktif' }}</dd>
+          <dt class="col-sm-3">Periode Aktif</dt>
+          <dd class="col-sm-9">
+            {% if status_khusus_aktif %}
+              {{ format_display_value(status_khusus_aktif.tanggal_mulai) }} s.d. {{ format_display_value(status_khusus_aktif.tanggal_selesai) }}
+            {% else %}
+              -
+            {% endif %}
+          </dd>
+          <dt class="col-sm-3">Keterangan</dt>
+          <dd class="col-sm-9">{{ status_khusus_aktif.keterangan if status_khusus_aktif and status_khusus_aktif.keterangan else '-' }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if show_samapta %}
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 mb-1">Riwayat Samapta 2 Tahun Terakhir</h2>
+        <p class="text-muted small mb-0">Tampilan utama dibatasi agar ringkas, sementara data yang lebih lama tetap aman tersimpan di database.</p>
+      </div>
+      {% if hidden_samapta_count %}
+        <span class="badge text-bg-secondary">{{ hidden_samapta_count }} data lama disembunyikan</span>
+      {% endif %}
+    </div>
+
+    {% if recent_samapta_records %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Tes</th>
+              <th>Hasil Mentah</th>
+              <th>Nilai Manual</th>
+              <th>Rekap</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in recent_samapta_records %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ item.periode_label }}</div>
+                  <div class="small text-muted">Tanggal: {{ item.tanggal_label }}</div>
+                </td>
+                <td class="small">
+                  <div>Lari: {{ item.baterai_a_lari or '-' }} meter</div>
+                  <div>Pull Up: {{ item.baterai_b_pull_up or '-' }} repetisi</div>
+                  <div>Push Up: {{ item.baterai_b_push_up or '-' }} repetisi</div>
+                  <div>Sit Up: {{ item.baterai_b_sit_up or '-' }} repetisi</div>
+                  <div>Shuttle Run: {{ item.baterai_b_shuttle_run or '-' }} detik</div>
+                  <div>Renang: {{ item.baterai_c_renang or '-' }} meter</div>
+                </td>
+                <td class="small">
+                  <div>Nilai A: {{ item.nilai_baterai_a or '-' }}</div>
+                  <div>Nilai Pull Up: {{ item.nilai_pull_up or '-' }}</div>
+                  <div>Nilai Push Up: {{ item.nilai_push_up or '-' }}</div>
+                  <div>Nilai Sit Up: {{ item.nilai_sit_up or '-' }}</div>
+                  <div>Nilai Shuttle Run: {{ item.nilai_shuttle_run or '-' }}</div>
+                  <div>Nilai C: {{ item.nilai_baterai_c or '-' }}</div>
+                </td>
+                <td class="small">
+                  <div>Nilai B: {{ item.nilai_baterai_b or '-' }}</div>
+                  <div>Total: {{ item.nilai_total_samapta or '-' }}</div>
+                </td>
+                <td>{{ item.keterangan or '-' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada data samapta yang ditampilkan.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <h2 class="h5 mb-0">Penugasan Khusus</h2>
+      {% if is_super_admin or is_operator_disminpers %}
+        <a href="{{ url_for('penugasan_khusus_index') }}" class="btn btn-sm btn-outline-primary">Kelola Penugasan Khusus</a>
+      {% endif %}
+    </div>
+    {% if penugasan_khusus_records %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Jenis</th>
+              <th>Periode</th>
+              <th>Keterangan</th>
+              <th>Diinput Oleh</th>
+              <th>Lampiran</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in penugasan_khusus_records %}
+              <tr>
+                <td>
+                  {{ item.jenis_penugasan }}
+                  {% if item.is_active_today %}
+                    <div class="small text-success">Aktif saat ini</div>
+                  {% endif %}
+                </td>
+                <td>{{ format_display_value(item.tanggal_mulai) }} s.d. {{ format_display_value(item.tanggal_selesai) }}</td>
+                <td>{{ item.keterangan or '-' }}</td>
+                <td>{{ item.input_by.username if item.input_by else '-' }}</td>
+                <td>
+                  {% if item.lampiran_filename %}
+                    <a href="{{ supporting_file_url(item.lampiran_filename) }}" target="_blank" rel="noopener">Lihat Lampiran</a>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada data penugasan khusus.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+      <h2 class="h5 mb-0">Riwayat Status Khusus Personel</h2>
+      {% if is_admin and has_admin_permission('manage_relations') %}
+        <a href="{{ url_for('status_khusus_personel_index') }}" class="btn btn-sm btn-outline-primary">Kelola Status Khusus</a>
+      {% endif %}
+    </div>
+    {% if status_khusus_records %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Jenis</th>
+              <th>Periode</th>
+              <th>Keterangan</th>
+              <th>Diinput Oleh</th>
+              <th>Lampiran</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in status_khusus_records %}
+              <tr>
+                <td>
+                  {{ item.jenis_status }}
+                  {% if item.is_active_today %}
+                    <div class="small text-success">Aktif saat ini</div>
+                  {% endif %}
+                </td>
+                <td>{{ format_display_value(item.tanggal_mulai) }} s.d. {{ format_display_value(item.tanggal_selesai) }}</td>
+                <td>{{ item.keterangan or '-' }}</td>
+                <td>{{ item.input_by.username if item.input_by else '-' }}</td>
+                <td>
+                  {% if item.lampiran_filename %}
+                    <a href="{{ supporting_file_url(item.lampiran_filename) }}" target="_blank" rel="noopener">Lihat Lampiran</a>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">Belum ada data status khusus personel.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for section in relation_sections %}
+  <div class="col-12">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <h2 class="h5 mb-0">{{ section.label }}</h2>
+          {% if is_admin %}
+            <a href="{{ url_for('manage_personil_relation', personil_id=personil.id, relation_key=section.key) }}" class="btn btn-sm btn-outline-primary">Kelola {{ section.label }}</a>
+          {% endif %}
+        </div>
+
+        {% if section.records %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  {% for column_label, _column_key in section.columns %}
+                    <th>{{ column_label }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+                <tbody>
+                  {% for record in section.records %}
+                    <tr>
+                      {% for _column_label, column_key in section.columns %}
+                        <td>
+                          {% if column_key.endswith('_filename') and record|attr(column_key) %}
+                            <a href="{{ supporting_file_url(record|attr(column_key)) }}" target="_blank" rel="noopener">Lihat Lampiran</a>
+                          {% else %}
+                            {{ format_display_value(record|attr(column_key)) }}
+                          {% endif %}
+                        </td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">-</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="login-shell">
+  <div class="login-shell-grid"></div>
+  <div class="login-orb login-orb-left"></div>
+  <div class="login-orb login-orb-right"></div>
+
+  <div class="row justify-content-center align-items-center login-stage">
+    <div class="col-lg-8 col-xl-7">
+      <div class="card border-0 login-card">
+        <div class="card-body login-card-body p-4 p-lg-5">
+          <div class="login-panel-line login-panel-line-top"></div>
+          <div class="login-panel-line login-panel-line-bottom"></div>
+
+          <div class="login-branding text-center">
+            <video
+              class="login-logo-video"
+              autoplay
+              muted
+              loop
+              playsinline
+            >
+              <source src="{{ url_for('static', filename='img/logo-koarmada3.mp4') }}" type="video/mp4">
+              Browser Anda tidak mendukung video logo.
+            </video>
+            <h1 class="login-title">Selamat Datang di D-Pers</h1>
+            <p class="login-subtitle mb-4">Portal Digitalisasi Personil</p>
+          </div>
+
+          <form method="post" novalidate class="login-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+            <div class="mb-3">
+              <label for="username" class="form-label login-label">Username / NRP / NIP</label>
+              <input type="text" id="username" name="username" class="form-control login-input" required autofocus value="{{ username }}">
+            </div>
+            <div class="mb-4">
+              <label for="password" class="form-label login-label">Password</label>
+              <div class="input-group login-password-group">
+                <input type="password" id="password" name="password" class="form-control login-input" required>
+                <button type="button" class="btn login-password-toggle" id="toggle-password" aria-label="Tampilkan password" aria-pressed="false">Lihat</button>
+              </div>
+            </div>
+            <div class="d-grid">
+              <button type="submit" class="btn login-submit-btn">Login</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const passwordInput = document.getElementById("password");
+    const toggleButton = document.getElementById("toggle-password");
+    if (!passwordInput || !toggleButton) {
+      return;
+    }
+
+    toggleButton.addEventListener("click", function () {
+      const shouldShow = passwordInput.type === "password";
+      passwordInput.type = shouldShow ? "text" : "password";
+      toggleButton.textContent = shouldShow ? "Sembunyikan" : "Lihat";
+      toggleButton.setAttribute("aria-pressed", shouldShow ? "true" : "false");
+      toggleButton.setAttribute("aria-label", shouldShow ? "Sembunyikan password" : "Tampilkan password");
+    });
+  })();
+</script>
+{% endblock %}

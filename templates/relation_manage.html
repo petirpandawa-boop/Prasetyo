@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-muted mb-0">{{ personil.nama }} / {{ personil.primary_identifier }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('detail_personil', personil_id=personil.id) }}" class="btn btn-outline-secondary">Kembali ke Detail</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">{% if edit_item %}Edit{% else %}Tambah{% endif %} {{ relation_config.label }}</h2>
+        <form method="post" novalidate>
+          {% if edit_item %}
+            <input type="hidden" name="item_id" value="{{ edit_item.id }}">
+          {% endif %}
+          <div class="row g-3">
+            {% for field in relation_config.fields %}
+              <div class="col-12">
+                <label for="{{ field.name }}" class="form-label">{{ field.label }}</label>
+                {% if field.type == 'select' %}
+                  <select class="form-select" id="{{ field.name }}" name="{{ field.name }}" {% if field.required %}required{% endif %}>
+                    <option value="">Pilih {{ field.label|lower }}</option>
+                    {% for option_value, option_label in field.choices %}
+                      <option value="{{ option_value }}" {% if form_data.get(field.name, '') == option_value %}selected{% endif %}>{{ option_label }}</option>
+                    {% endfor %}
+                  </select>
+                {% elif field.type == 'date' %}
+                  <input type="date" class="form-control" id="{{ field.name }}" name="{{ field.name }}" value="{{ form_data.get(field.name, '') }}" {% if field.required %}required{% endif %}>
+                {% elif field.type == 'number' %}
+                  <input type="number" class="form-control" id="{{ field.name }}" name="{{ field.name }}" value="{{ form_data.get(field.name, '') }}" {% if field.required %}required{% endif %}>
+                {% else %}
+                  <input type="text" class="form-control" id="{{ field.name }}" name="{{ field.name }}" value="{{ form_data.get(field.name, '') }}" {% if field.required %}required{% endif %}>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="mt-4 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">{% if edit_item %}Update{% else %}Tambah{% endif %}</button>
+            {% if edit_item %}
+              <a href="{{ url_for('manage_personil_relation', personil_id=personil.id, relation_key=relation_key) }}" class="btn btn-outline-secondary">Batal Edit</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Daftar {{ relation_config.label }}</h2>
+        {% if records %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  {% for column_label, _column_key in relation_config.display_columns %}
+                    <th>{{ column_label }}</th>
+                  {% endfor %}
+                  <th class="text-end">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for record in records %}
+                  <tr>
+                    {% for _column_label, column_key in relation_config.display_columns %}
+                      <td>{{ format_display_value(record|attr(column_key)) }}</td>
+                    {% endfor %}
+                    <td class="text-end">
+                      <a href="{{ url_for('manage_personil_relation', personil_id=personil.id, relation_key=relation_key, edit=record.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                      <form action="{{ url_for('delete_personil_relation', personil_id=personil.id, relation_key=relation_key, item_id=record.id) }}" method="post" class="d-inline" onsubmit="return confirm('Hapus data ini?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Belum ada data.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

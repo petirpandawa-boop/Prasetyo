@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-muted mb-0">Super Admin mengatur operator pusat, admin satker, cakupan satuan, dan permission operasional dari halaman ini.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('user_index') }}" class="btn btn-outline-secondary">Kembali ke Manajemen Operator dan Admin</a>
+  </div>
+</div>
+
+<form method="post" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-4">
+    <div class="col-xl-4">
+      <div class="card shadow-sm border-0 h-100 admin-config-section">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-3">Informasi Akun</h2>
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="username" class="form-label">Username</label>
+              <input type="text" class="form-control" id="username" name="username" required value="{{ form_data.get('username', '') }}">
+              <div class="form-text user-auto-note d-none">Untuk role user, login ID otomatis memakai NRP/NIP dari personil terkait.</div>
+            </div>
+
+            <div class="col-md-6 col-xl-12">
+              <label for="role" class="form-label">Role</label>
+              <select class="form-select" id="role" name="role" required>
+                <option value="">Pilih role</option>
+                {% for role in role_choices %}
+                  <option value="{{ role }}" {% if form_data.get('role', '') == role %}selected{% endif %}>{{ role_label(role) }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Halaman ini terutama untuk mengatur operator pusat dan admin satker, tetapi tetap mendukung role lain bila diperlukan.</div>
+            </div>
+
+            {% if not user_account %}
+              <div class="col-md-6 col-xl-12">
+                <label for="password" class="form-label">Password Awal</label>
+                <input type="password" class="form-control" id="password" name="password" required>
+                <div class="form-text user-auto-note d-none">Untuk role user, password awal otomatis memakai tanggal lahir format DDMMYYYY.</div>
+              </div>
+            {% endif %}
+
+            <div class="col-md-6 col-xl-12">
+              <label for="is_active" class="form-label">Status Akun</label>
+              <select class="form-select" id="is_active" name="is_active">
+                <option value="1" {% if form_data.get('is_active', '1') == '1' %}selected{% endif %}>Aktif</option>
+                <option value="0" {% if form_data.get('is_active') == '0' %}selected{% endif %}>Nonaktif</option>
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label for="personil_id" class="form-label">Personil Terkait</label>
+              <select class="form-select" id="personil_id" name="personil_id">
+                <option value="">Tidak terhubung</option>
+                {% for personil in personil_options %}
+                  <option value="{{ personil.id }}" {% if form_data.get('personil_id', '')|string == personil.id|string %}selected{% endif %}>{{ personil.nama }} ({{ personil.nrp }})</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Wajib diisi jika role = user. Untuk operator/admin, pengisian ini opsional tetapi membantu identifikasi akun.</div>
+            </div>
+
+            {% if user_account %}
+              <div class="col-12">
+                <div class="admin-inline-note">
+                  <div class="small text-muted">Ringkasan saat ini</div>
+                  <div class="fw-semibold">{{ user_account.username }}</div>
+                  <div class="small text-muted">
+                    {% if user_account.is_active %}Akun aktif{% else %}Akun nonaktif{% endif %}
+                    {% if user_account.role in ['admin', 'operator_disminpers'] %}
+                      • {% if user_account.is_full_admin %}Akses penuh{% else %}Akses terbatas{% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-8">
+      <div class="d-grid gap-4">
+        <div class="card shadow-sm border-0 admin-config-section admin-only-setting">
+          <div class="card-body p-4">
+            <h2 class="h5 mb-1">Mode Operator / Admin</h2>
+            <p class="text-muted small mb-3">Tentukan apakah akun operator pusat atau admin satker memiliki akses seluruh Koarmada III atau dibatasi oleh satuan dan permission tertentu.</p>
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <label for="is_full_admin" class="form-label">Tipe Akses</label>
+                <select class="form-select" id="is_full_admin" name="is_full_admin">
+                  <option value="0" {% if form_data.get('is_full_admin', '0') != '1' %}selected{% endif %}>Akses Terbatas</option>
+                  <option value="1" {% if form_data.get('is_full_admin') == '1' %}selected{% endif %}>Akses Penuh</option>
+                </select>
+              </div>
+              <div class="col-lg-6">
+                <div class="admin-mode-card h-100">
+                  <div class="admin-mode-title">Panduan Singkat</div>
+                  <div class="small text-muted">
+                    <strong>Akses Penuh</strong> melihat dan mengelola seluruh Koarmada III.
+                    <br>
+                    <strong>Akses Terbatas</strong> hanya dapat bekerja pada satuan yang dipilih di bawah ini.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm border-0 admin-config-section admin-only-setting" id="admin-satuan-section">
+          <div class="card-body p-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+              <div>
+                <h2 class="h5 mb-1">Cakupan Satuan</h2>
+                <p class="text-muted small mb-0">Wajib diatur untuk operator/admin dengan akses terbatas. Akses penuh boleh mengosongkan bagian ini.</p>
+              </div>
+              <span class="badge text-bg-light" id="selected-satuan-count">0 satuan dipilih</span>
+            </div>
+
+            <div class="admin-selection-shell" data-searchable-checklist data-search-placeholder="Cari satuan tanggung jawab...">
+              <div class="admin-selection-grid">
+                {% for satuan in allowed_satuan_options %}
+                  <label class="admin-check-card">
+                    <input class="form-check-input" type="checkbox" value="{{ satuan.id }}" name="allowed_satuan_ids" {% if satuan.id|string in form_data.get('allowed_satuan_ids', []) %}checked{% endif %}>
+                    <span class="admin-check-title">{{ satuan.nama_satuan }}</span>
+                    <span class="admin-check-subtitle">{% if satuan.is_active %}Master aktif{% else %}Master nonaktif{% endif %}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm border-0 admin-config-section admin-only-setting" id="admin-permission-section">
+          <div class="card-body p-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+              <div>
+                <h2 class="h5 mb-1">Permission Operasional</h2>
+                <p class="text-muted small mb-0">Checkbox ini menentukan tindakan apa saja yang boleh dilakukan admin pada data dalam cakupan satuannya.</p>
+              </div>
+              <span class="badge text-bg-light" id="selected-permission-count">0 permission aktif</span>
+            </div>
+
+            <div class="row g-3" data-searchable-checklist data-search-placeholder="Cari permission operasional...">
+              {% for permission_key, permission_label in admin_permission_choices %}
+                <div class="col-md-6">
+                  <label class="admin-check-card admin-permission-card">
+                    <input class="form-check-input" type="checkbox" value="{{ permission_key }}" id="perm-{{ permission_key }}" name="admin_permissions" {% if permission_key in form_data.get('admin_permissions', []) %}checked{% endif %}>
+                    <span class="admin-check-title">{{ permission_label }}</span>
+                    <span class="admin-check-subtitle">
+                      {% if permission_key == 'view_personil' %}
+                        Wajib untuk membuka daftar dan detail personil.
+                      {% elif permission_key == 'add_personil' %}
+                        Memungkinkan admin membuat data personil baru.
+                      {% elif permission_key == 'edit_personil' %}
+                        Memungkinkan admin memperbarui identitas utama personil.
+                      {% elif permission_key == 'delete_personil' %}
+                        Memungkinkan penghapusan data personil.
+                      {% elif permission_key == 'manage_relations' %}
+                        Memungkinkan kelola riwayat, kesehatan, dan data turunan lainnya.
+                      {% elif permission_key == 'export_documents' %}
+                        Memungkinkan export PDF, Word, dan dokumen sejenis.
+                      {% elif permission_key == 'view_dashboard' %}
+                        Memungkinkan membuka dashboard sesuai scope admin.
+                      {% elif permission_key == 'manage_master_jabatan' %}
+                        Memungkinkan kelola master formasi jabatan pada satuan yang diizinkan.
+                      {% elif permission_key == 'view_sij' %}
+                        Memungkinkan membuka daftar dan detail seluruh pengajuan SIJ.
+                      {% elif permission_key == 'create_sij' %}
+                        Dicadangkan untuk kebutuhan pembuatan SIJ dari akun operator/admin jika workflow dikembangkan.
+                      {% elif permission_key == 'process_sij' %}
+                        Memungkinkan memeriksa dan memproses pengajuan SIJ sebelum approval.
+                      {% elif permission_key == 'approve_sij' %}
+                        Memungkinkan menetapkan status persetujuan atau penolakan SIJ.
+                      {% elif permission_key == 'generate_sij_document' %}
+                        Memungkinkan mengunduh atau generate dokumen Word SIJ.
+                      {% endif %}
+                    </span>
+                  </label>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-4 d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+    <a href="{{ url_for('user_index') }}" class="btn btn-outline-secondary">Batal</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const roleSelect = document.getElementById("role");
+    const isFullAdminSelect = document.getElementById("is_full_admin");
+    const personilSelect = document.getElementById("personil_id");
+    const satuanSection = document.getElementById("admin-satuan-section");
+    const permissionSection = document.getElementById("admin-permission-section");
+    const satuanCount = document.getElementById("selected-satuan-count");
+    const permissionCount = document.getElementById("selected-permission-count");
+
+    if (!roleSelect) {
+      return;
+    }
+
+    function selectedCount(selector) {
+      return document.querySelectorAll(selector + ":checked").length;
+    }
+
+    function syncCounters() {
+      if (satuanCount) {
+        satuanCount.textContent = selectedCount("input[name='allowed_satuan_ids']") + " satuan dipilih";
+      }
+      if (permissionCount) {
+        permissionCount.textContent = selectedCount("input[name='admin_permissions']") + " permission aktif";
+      }
+    }
+
+    function syncAdminSettings() {
+      const roleValue = roleSelect.value || "";
+      const isAdminRole = ["admin", "operator_disminpers"].includes(roleValue);
+      const isUserRole = roleValue === "user";
+      const isFullAdmin = isFullAdminSelect && isFullAdminSelect.value === "1";
+
+      document.querySelectorAll(".admin-only-setting").forEach((element) => {
+        element.classList.toggle("d-none", !isAdminRole);
+      });
+
+      document.querySelectorAll("input[name='allowed_satuan_ids']").forEach((field) => {
+        field.disabled = !isAdminRole || isFullAdmin;
+      });
+      document.querySelectorAll("input[name='admin_permissions']").forEach((field) => {
+        field.disabled = !isAdminRole || isFullAdmin;
+      });
+
+      if (satuanSection) {
+        satuanSection.classList.toggle("admin-section-muted", isFullAdmin || !isAdminRole);
+      }
+      if (permissionSection) {
+        permissionSection.classList.toggle("admin-section-muted", isFullAdmin || !isAdminRole);
+      }
+
+      if (personilSelect) {
+        personilSelect.required = isUserRole;
+      }
+      const usernameField = document.getElementById("username");
+      const passwordField = document.getElementById("password");
+      if (usernameField) {
+        usernameField.required = !isUserRole;
+        usernameField.readOnly = isUserRole;
+        usernameField.classList.toggle("bg-light", isUserRole);
+      }
+      if (passwordField) {
+        passwordField.required = !isUserRole;
+        passwordField.closest(".col-md-6, .col-xl-12")?.classList.toggle("d-none", isUserRole);
+      }
+      document.querySelectorAll(".user-auto-note").forEach((element) => {
+        element.classList.toggle("d-none", !isUserRole);
+      });
+
+      syncCounters();
+    }
+
+    roleSelect.addEventListener("change", syncAdminSettings);
+    if (isFullAdminSelect) {
+      isFullAdminSelect.addEventListener("change", syncAdminSettings);
+    }
+    document.querySelectorAll("input[name='allowed_satuan_ids'], input[name='admin_permissions']").forEach((field) => {
+      field.addEventListener("change", syncCounters);
+    });
+
+    syncAdminSettings();
+  })();
+</script>
+{% endblock %}
