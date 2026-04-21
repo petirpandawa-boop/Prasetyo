@@ -11,3 +11,4 @@ logs/
 backups/
 certbot/conf/
 certbot/www/
+AGENTS.md

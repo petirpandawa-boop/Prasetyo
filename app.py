@@ -1,4 +1,5 @@
 import csv
+import fcntl
 import json
 import logging
 import mimetypes
@@ -528,19 +529,48 @@ def create_app():
     limiter.init_app(app)
 
     with app.app_context():
-        db.create_all()
-        _ensure_schema_updates()
-        _ensure_default_master_korps()
-        _ensure_default_master_satuan()
-        _ensure_master_formasi_consistency()
-        _ensure_default_super_admin()
-        _migrate_operator_roles()
-        _ensure_default_admin_scope_assignments()
+        _run_startup_initialization()
 
     register_request_context(app)
     register_context_processors(app)
     register_routes(app)
     return app
+
+
+def _run_startup_initialization():
+    if db.engine.url.drivername.startswith("postgresql"):
+        lock_key = int(os.environ.get("STARTUP_ADVISORY_LOCK_KEY", "734301"))
+        with db.engine.connect() as lock_connection:
+            lock_connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": lock_key})
+            try:
+                _run_startup_initialization_steps()
+            except Exception:
+                db.session.rollback()
+                raise
+            finally:
+                lock_connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": lock_key})
+                lock_connection.commit()
+        return
+
+    lock_file = Path(os.environ.get("STARTUP_LOCK_FILE", "/tmp/prasetyo_startup.lock"))
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    with lock_file.open("a+", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            _run_startup_initialization_steps()
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _run_startup_initialization_steps():
+    db.create_all()
+    _ensure_schema_updates()
+    _ensure_default_master_korps()
+    _ensure_default_master_satuan()
+    _ensure_master_formasi_consistency()
+    _ensure_default_super_admin()
+    _migrate_operator_roles()
+    _ensure_default_admin_scope_assignments()
 
 
 def register_request_context(app):
@@ -5067,13 +5097,24 @@ def _validate_csrf_token():
 
 def _configure_logging(app):
     log_path = Path(app.config["LOG_FILE"])
-    log_path.parent.mkdir(parents=True, exist_ok=True)
     level = getattr(logging, app.config["LOG_LEVEL"].upper(), logging.INFO)
-    file_handler = logging.FileHandler(log_path, encoding="utf-8")
-    file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-    file_handler.setLevel(level)
     app.logger.setLevel(level)
-    app.logger.addHandler(file_handler)
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(log_path, encoding="utf-8")
+    except OSError as exc:
+        handler = logging.StreamHandler()
+        handler.setFormatter(formatter)
+        handler.setLevel(level)
+        app.logger.addHandler(handler)
+        app.logger.warning("Gagal membuka log file %s (%s). Fallback ke stderr.", log_path, exc)
+        return
+
+    handler.setFormatter(formatter)
+    handler.setLevel(level)
+    app.logger.addHandler(handler)
 
 
 def _audit_action_from_request(response):
@@ -7895,6 +7936,7 @@ def _ensure_schema_updates():
     inspector = inspect(db.engine)
     if inspector.has_table("admin"):
         admin_columns = {column["name"] for column in inspector.get_columns("admin")}
+        datetime_type = "TIMESTAMP" if db.engine.url.drivername.startswith("postgresql") else "DATETIME"
         admin_column_definitions = {
             "role": "VARCHAR(20)",
             "is_active": "BOOLEAN",
@@ -7902,8 +7944,8 @@ def _ensure_schema_updates():
             "must_change_password": "BOOLEAN",
             "is_full_admin": "BOOLEAN",
             "admin_permissions": "TEXT",
-            "created_at": "DATETIME",
-            "updated_at": "DATETIME",
+            "created_at": datetime_type,
+            "updated_at": datetime_type,
         }
 
         for column_name, sql_definition in admin_column_definitions.items():
@@ -7912,9 +7954,9 @@ def _ensure_schema_updates():
 
         if "role" in admin_column_definitions:
             db.session.execute(text("UPDATE admin SET role = COALESCE(role, 'super_admin') WHERE role IS NULL OR role = ''"))
-        db.session.execute(text("UPDATE admin SET is_active = COALESCE(is_active, 1) WHERE is_active IS NULL"))
-        db.session.execute(text("UPDATE admin SET must_change_password = COALESCE(must_change_password, 0) WHERE must_change_password IS NULL"))
-        db.session.execute(text("UPDATE admin SET is_full_admin = COALESCE(is_full_admin, 0) WHERE is_full_admin IS NULL"))
+        db.session.execute(text("UPDATE admin SET is_active = COALESCE(is_active, TRUE) WHERE is_active IS NULL"))
+        db.session.execute(text("UPDATE admin SET must_change_password = COALESCE(must_change_password, FALSE) WHERE must_change_password IS NULL"))
+        db.session.execute(text("UPDATE admin SET is_full_admin = COALESCE(is_full_admin, FALSE) WHERE is_full_admin IS NULL"))
         db.session.execute(text("UPDATE admin SET admin_permissions = COALESCE(admin_permissions, '') WHERE admin_permissions IS NULL"))
         db.session.execute(text("UPDATE admin SET created_at = COALESCE(created_at, CURRENT_TIMESTAMP) WHERE created_at IS NULL"))
         db.session.execute(text("UPDATE admin SET updated_at = COALESCE(updated_at, CURRENT_TIMESTAMP) WHERE updated_at IS NULL"))
@@ -8328,8 +8370,6 @@ def _ensure_default_super_admin():
     db.session.commit()
 
 
-app = create_app()
-
-
 if __name__ == "__main__":
+    app = create_app()
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=False)

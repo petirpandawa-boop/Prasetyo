@@ -20,11 +20,13 @@ RUN pip install --upgrade pip \
 COPY . .
 
 RUN mkdir -p /app/private_uploads /app/logs /app/backups \
-    && useradd --create-home --shell /usr/sbin/nologin appuser \
+    && groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser \
+    && chmod +x /app/scripts/start_app.sh \
     && chown -R appuser:appuser /app
 
 USER appuser
 
 EXPOSE 5000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "wsgi:app"]
+CMD ["/app/scripts/start_app.sh"]
